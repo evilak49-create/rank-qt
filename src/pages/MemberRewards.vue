@@ -9,6 +9,8 @@ import { currentRoute, go, resume, safePath } from '../navigation'
 import MemberPagination from './MemberPagination.vue'
 import packetClosed from '../assets/red-packet-closed.png'
 import packetOpened from '../assets/red-packet-opened.png'
+import claimSealed from '../assets/reward-envelope-sealed.png'
+import claimOpened from '../assets/reward-envelope-unsealed.png'
 
 const { locale, t } = useLocale()
 
@@ -36,13 +38,36 @@ const pixComplete = computed(() => Boolean(account.value?.cpf && account.value?.
 const inviteInput = ref(null)
 const linkVisible = ref(false)
 const reveal = ref(null)
+const claimKind = ref('')
+const unsealing = ref(false)
+const lastInvitation = ref(null)
 let revealTimer
+let claimsTimer
+let claimsRefresh
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const statuses = { pending: '待审核', processing: '处理中', paid: '已到账', rejected: '未通过', cancelled: '已取消，款项已退回', failed: '提现失败', unresolved: '结果待确认' }
 const withdrawalStatusLabel = order => t(order.rejection_deducted ? '已拒绝，款项已扣除' : statuses[order.status]) || order.status
 const round = computed(() => packets.value?.round)
 const pageCopy = computed(() => packets.value?.page_copy)
 const ready = computed(() => canWithdraw(round.value))
+const claimCards = computed(() => {
+  const claims = packets.value?.claims
+  if (!claims || !round.value) return []
+  const eligible = round.value.remaining_cents > 0 && round.value.frozen_cents === 0
+  return [
+    { kind: 'daily', title: t('每日免费红包', 'Bônus diário grátis'),
+      action: t('拆免费红包', 'Abrir bônus diário'), reward: claims.daily.reward_cents,
+      status: claims.daily.reward_cents !== null ? t('明日可再领', 'Disponível novamente amanhã')
+        : eligible ? t('今日可领 · 每天免费拆一次', 'Disponível hoje · uma abertura grátis por dia')
+          : t('下一轮开启后可拆', 'Abra na próxima rodada'),
+      enabled: eligible && claims.daily.reward_cents === null, count: 0 },
+    { kind: 'invite', title: t('邀请红包', 'Bônus de convite'),
+      action: t('拆一个邀请红包', 'Abrir um bônus de convite'), reward: lastInvitation.value,
+      status: t('待拆红包', 'Bônus para abrir') + ' · ' + claims.pending_invites
+        + (!eligible && claims.pending_invites > 0 ? ' · ' + t('留待下一轮', 'Guardados para a próxima rodada') : ''),
+      enabled: eligible && claims.pending_invites > 0, count: claims.pending_invites },
+  ]
+})
 const inviteLink = computed(() => {
   const relative = packets.value?.invite_url
   if (typeof relative !== 'string') return ''
@@ -158,6 +183,66 @@ async function open() {
   }
 }
 
+async function refreshClaims() {
+  if (!round.value || working.value || document.hidden || claimsRefresh) return
+  const request = new AbortController()
+  claimsRefresh = request
+  try {
+    const { data } = await api(home, { signal: request.signal, background: true })
+    if (!request.signal.aborted && !working.value && currentRoute.value.key === props.route.key) {
+      if (data.round?.id !== round.value?.id) lastInvitation.value = null
+      packets.value = data
+    }
+  } catch {
+    // Keep the last loaded view if background refresh fails.
+  } finally {
+    if (claimsRefresh === request) claimsRefresh = null
+  }
+}
+
+async function openClaim(card) {
+  if (working.value || !card.enabled) return
+  claimsRefresh?.abort()
+  error.value = ''
+  info.value = ''
+  working.value = true
+  claimKind.value = card.kind
+  if (card.kind === 'invite') lastInvitation.value = null
+  const key = card.kind === 'daily' ? openKey + ':daily:' + packets.value.claims.daily.business_date : openKey + ':invite'
+  try {
+    const { data } = await api(home + '/claim/' + card.kind, { body: { request_id: getAttempt(key) } })
+    clearAttempt(key)
+    if (currentRoute.value.key !== props.route.key) return
+    if (data.round.closed_at || data.round.id !== round.value?.id) {
+      await load()
+      return
+    }
+    function finish() {
+      packets.value = { ...packets.value, round: data.round, claims: data.claims }
+      if (card.kind === 'invite') lastInvitation.value = data.reward_cents
+      claimKind.value = ''
+      unsealing.value = false
+      working.value = false
+    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) finish()
+    else {
+      unsealing.value = true
+      revealTimer = setTimeout(finish, 510)
+    }
+  } catch (failure) {
+    if (failure.status === 409) {
+      clearAttempt(key)
+      await load()
+    }
+    showError(failure)
+  } finally {
+    if (!unsealing.value) {
+      claimKind.value = ''
+      working.value = false
+    }
+  }
+}
+
 async function copyInvite() {
   if (!inviteLink.value) return
   info.value = ''
@@ -260,8 +345,18 @@ async function confirmWithdrawal() {
   }
 }
 
-onMounted(load)
-onBeforeUnmount(() => clearTimeout(revealTimer))
+onMounted(() => {
+  load()
+  if (!isHome) return
+  document.addEventListener('visibilitychange', refreshClaims)
+  claimsTimer = setInterval(refreshClaims, 20000)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', refreshClaims)
+  claimsRefresh?.abort()
+  clearInterval(claimsTimer)
+  clearTimeout(revealTimer)
+})
 
 import { showNotice, watchNotice } from '../feedback'
 watchNotice(error, () => isPix ? 'Pix 收款账户提醒' : isWithdraw ? '提现提醒' : '红包活动提醒', 'error')
@@ -307,6 +402,19 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
             <span>{{ t('已累计', 'Acumulado') }} {{ money(round.balance_cents) }}</span>
             <span>{{ t('提现门槛', 'Meta de saque') }} {{ money(round.threshold_cents) }}</span>
           </div>
+          <section v-for="card in claimCards" :key="card.kind" class="reward-claim" :aria-label="card.title">
+            <h3>{{ card.title }}</h3>
+            <div class="reward-claim-scene" aria-hidden="true" :data-phase="claimKind === card.kind && unsealing ? 'opening' : card.reward !== null ? 'opened' : 'sealed'">
+              <img v-if="card.count > (card.reward !== null ? 0 : 1)" :src="claimSealed" class="claim-behind left" alt="">
+              <img v-if="card.count > (card.reward !== null ? 1 : 2)" :src="claimSealed" class="claim-behind right" alt="">
+              <img :src="card.reward !== null ? claimOpened : claimSealed" class="claim-front" alt="">
+            </div>
+            <p v-if="card.reward !== null" class="claim-reward" role="status">{{ t('已领取', 'Recebido') }} {{ money(card.reward) }}</p>
+            <p class="claim-state">{{ card.status }}</p>
+            <button class="claim-button" :disabled="working || !card.enabled" @click="openClaim(card)">
+              {{ claimKind === card.kind ? t('正在拆开…', 'Abrindo…') : card.kind === 'daily' && card.reward !== null ? t('今日已领取', 'Já recebido hoje') : card.action }}
+            </button>
+          </section>
           <button class="reward-cta" :disabled="ready ? working : !inviteLink" @click="ready ? go(withdraw) : shareInvite()">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="ready ? icons.cashWallet : 'M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m10-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm5 1v6m-3-3h6'"/></svg>
             {{ ready ? t('申请提现') : t(pageCopy?.invite_label || '邀请好友') }}
@@ -320,7 +428,7 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
             <input ref="inviteInput" :value="inviteLink" readonly @focus="$event.target.select()">
           </label>
         </div>
-        <a v-if="round.latest_invite_reward_cents > 0" class="reward-credit surface" href="#/red-packets/invites"
+        <a v-if="round.latest_invite_reward_cents > 0 && lastInvitation === null" class="reward-credit surface" href="#/red-packets/invites"
            @click.prevent="go(home + '/invites')">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.shop"/></svg>
           <span>
@@ -399,7 +507,7 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
             <td><time :datetime="invite.registered_at">{{ date(invite.registered_at, 'America/Sao_Paulo') }}</time></td>
             <td>
               <strong v-if="invite.settled_at && invite.reward_cents != null" class="member-positive">{{ money(invite.reward_cents) }}</strong>
-              <strong v-else>{{ t('待结算') }}</strong>
+              <strong v-else>{{ t('待拆红包', 'Bônus para abrir') }}</strong>
             </td>
           </tr>
         </tbody>
@@ -431,6 +539,21 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 </template>
 
 <style scoped>
+.reward-claim { text-align:center; padding:14px; border:1px solid #ad5549; border-radius:15px; color:#fff2dc; background:radial-gradient(ellipse at 50% 0%,#a8303c,#691d2c 80%); }
+.reward-claim h3 { margin:0; font-size:16px; }
+.reward-claim-scene { position:relative; width:150px; height:118px; margin-inline:auto; }
+.reward-claim-scene img { position:absolute; width:70px; height:112px; inset:3px auto auto 40px; object-fit:contain; filter:drop-shadow(0 5px 7px #4b12218a); }
+.claim-front { z-index:1; }
+.claim-behind.left { transform:translate(-22px,-5px) rotate(-15deg); }
+.claim-behind.right { transform:translate(22px,-5px) rotate(15deg); }
+.reward-claim-scene[data-phase='opening'] .claim-front { animation:member-claim-unseal .5s ease both; }
+.reward-claim-scene[data-phase='opened'] .claim-front, .claim-reward { animation:member-claim-reveal .27s ease both; }
+.claim-state { color:#ffdfce; font-size:12px; margin:0 0 6px; }
+.claim-reward { margin:0; font-weight:800; color:#ffe0a1; font-variant-numeric:tabular-nums; }
+.claim-button { width:100%; min-height:44px; padding:6px 12px; border-radius:10px; color:#711f29; background:#ffdc98; font-weight:800; }
+.claim-button:disabled { color:#ffe5cf; background:#5c1828; opacity:1; }
+@keyframes member-claim-unseal { 28% { transform:translateY(-8px) rotate(-9deg); } 60% { transform:translateY(-10px) rotate(8deg) scale(1.12); } }
+@keyframes member-claim-reveal { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
 .reward-opening-description { text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
 .reward-rule-copy { display: grid; gap: 0.65rem; margin-top: 0.75rem; overflow-wrap: anywhere; }
 .reward-rule-copy :deep(ul) { list-style: disc; padding-inline-start: 1.4rem; }
