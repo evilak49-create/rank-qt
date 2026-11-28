@@ -1,7 +1,7 @@
 
 <script setup>
 import EmptyState from './EmptyState.vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { api, imageUrl } from './api'
 import heroArt from './assets/home-banner-gold.jpg'
 import brandLogo from './assets/qvip-wordmark.png'
@@ -30,6 +30,10 @@ const localeSheet = ref(null)
 const redPacketBalance = ref(null)
 const currentLanguage = computed(() => languages.find(item => item.id === props.language))
 const slide = ref(0)
+const bannerSwipeActive = ref(false)
+const pageVisible = ref(false)
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+const motionAllowed = ref(!reduceMotion.matches)
 const brokenBanners = ref(new Set())
 const loadedBanner = ref('')
 const banners = computed(() => blocks.banners.data.filter(item => imageUrl(item.image_url)).slice(0, 5))
@@ -42,6 +46,29 @@ const selection = computed(() => props.member && props.route.query.get('tab') ==
 const selectedBlock = computed(() => blocks[selection.value])
 let touchStart
 
+function updateBannerPlayback() {
+  pageVisible.value = !document.hidden
+  motionAllowed.value = !reduceMotion.matches
+}
+
+onMounted(() => {
+  updateBannerPlayback()
+  document.addEventListener('visibilitychange', updateBannerPlayback)
+  reduceMotion.addEventListener('change', updateBannerPlayback)
+})
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', updateBannerPlayback)
+  reduceMotion.removeEventListener('change', updateBannerPlayback)
+})
+
+watch([() => banners.value.length, slide, pageVisible, motionAllowed, bannerSwipeActive],
+  ([count, , visible, motion, swiping], _previous, onCleanup) => {
+    if (count < 2 || !visible || !motion || swiping) return
+    const timer = window.setTimeout(() => changeSlide(1), 5000)
+    onCleanup(() => window.clearTimeout(timer))
+  },
+)
+
 function selectLanguage(id) {
   emit('language', id)
   localeSheet.value.close()
@@ -52,12 +79,23 @@ function changeSlide(step) {
   if (count > 1) slide.value = (slide.value + step + count) % count
 }
 
-function endSwipe(event) {
-  if (!touchStart || !event.changedTouches.length) return
-  const { clientX, clientY } = event.changedTouches[0]
-  const delta = clientX - touchStart.clientX
-  if (Math.abs(delta) > 45 && Math.abs(delta) > Math.abs(clientY - touchStart.clientY)) changeSlide(delta > 0 ? -1 : 1)
+function startSwipe(event) {
+  touchStart = event.touches[0]
+  bannerSwipeActive.value = Boolean(touchStart)
+}
+
+function cancelSwipe() {
   touchStart = null
+  bannerSwipeActive.value = false
+}
+
+function endSwipe(event) {
+  if (touchStart && event.changedTouches.length) {
+    const { clientX, clientY } = event.changedTouches[0]
+    const delta = clientX - touchStart.clientX
+    if (Math.abs(delta) > 45 && Math.abs(delta) > Math.abs(clientY - touchStart.clientY)) changeSlide(delta > 0 ? -1 : 1)
+  }
+  cancelSwipe()
 }
 
 async function loadBlock(block) {
@@ -123,7 +161,7 @@ function copyTextForError() { return props.copy.error }
   <main class="wrap">
     <h1 class="visually-hidden">{{ copy.title }}</h1>
     <section class="hero" :class="{ 'managed-banner': managedBanner }" :aria-label="copy.slides"
-             @touchstart.passive="touchStart = $event.touches[0]" @touchend.passive="endSwipe">
+             @touchstart.passive="startSwipe" @touchend.passive="endSwipe" @touchcancel.passive="cancelSwipe">
       <button class="hero-area" @click="go(banner?.target || '/platforms')" :aria-label="banner?.name || copy.browse">
         <img v-if="!managedBanner" class="hero-art hero-default" :src="heroArt" alt="">
         <img v-if="bannerSource" :key="bannerSource" class="hero-art hero-managed" :src="bannerSource" alt=""
