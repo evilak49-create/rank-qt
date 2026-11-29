@@ -254,6 +254,16 @@ watchNotice(error, () => t('现金返利提醒', 'Aviso de cashback'), 'error')
           <dd v-if="previews[item.binding_id] === null" class="cashback-unavailable">{{ t('暂不可用', 'Indisponível') }}</dd>
           <dd v-else>{{ money(previews[item.binding_id]?.estimated_cents) }}</dd>
         </dl>
+        <div class="cashback-card-footer">
+          <p class="cashback-updated">
+            <span>{{ t('数据更新时间', 'Dados atualizados em') }}</span>
+            <time v-if="previews[item.binding_id]?.observed_at" :datetime="previews[item.binding_id].observed_at">
+              {{ formattedDate(previews[item.binding_id].observed_at) }}
+            </time>
+            <span v-else>—</span>
+          </p>
+          <span class="cashback-details-action">{{ t('查看明细', 'Ver detalhes') }} <span aria-hidden="true">›</span></span>
+        </div>
       </a>
       <EmptyState v-if="!results.data.length" :message="t('绑定平台后，可在这里查看自动派发的现金返利。', 'Vincule uma plataforma para acompanhar o cashback automático.')">
         <button class="primary" type="button" @click="go('/binding?return=%2Fcashback')">{{ t('绑定平台') }}</button>
@@ -354,6 +364,32 @@ watchNotice(error, () => t('现金返利提醒', 'Aviso de cashback'), 'error')
 .cashback-maximum dt { color: var(--cashback-secondary-text); font-size: 12px; }
 .cashback-maximum dd { margin: 3px 0 0; font-weight: 750; font-size: clamp(16px, 4.8vw, 21px); line-height: 1.2; font-variant-numeric: tabular-nums; }
 .cashback-maximum .cashback-unavailable { color: var(--cashback-secondary-text); font-size: 12px; }
+.cashback-card-footer {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--cashback-divider);
+}
+.cashback-updated { display: flex; flex-wrap: wrap; gap: 2px 5px; margin: 0; color: var(--cashback-secondary-text); font-size: 12px; }
+.cashback-updated time { font-variant-numeric: tabular-nums; }
+.cashback-details-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding-inline: 9px;
+  border: 1px solid #8d6439;
+  border-radius: 8px;
+  background: #402e1d;
+  color: #ffd18a;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.cashback-card:is(:hover, :focus-visible) .cashback-details-action { border-color: var(--accent); }
 .cashback-credit { color: var(--highlight); font-variant-numeric: tabular-nums; }
 .cashback-detail .summary-list > div { border-color: var(--cashback-divider); }
 .cashback-records { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
