@@ -31,7 +31,6 @@ const date = computed(() => new Intl.DateTimeFormat(locale.value, {
   timeStyle: 'short',
   timeZone: 'America/Sao_Paulo',
 }))
-const decimal = computed(() => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 6 }))
 const countdown = computed(() => {
   const seconds = Math.max(0, Math.ceil((nextDispatch.value - currentTime.value) / 1000))
   return [Math.floor(seconds / 3600), Math.floor(seconds % 3600 / 60), seconds % 60]
@@ -55,10 +54,6 @@ function money(cents) {
   if (cents == null) return '—'
   const value = String(cents)
   return value.startsWith('-') ? '−' + formatBrl(value.slice(1)) : formatBrl(value)
-}
-
-function rate(value, unit) {
-  return value == null ? '—' : decimal.value.format(Number(value)) + unit
 }
 
 function historyStatus(result) {
@@ -223,44 +218,43 @@ watchNotice(error, () => t('现金返利提醒', 'Aviso de cashback'), 'error')
 
     <template v-else-if="bindingId && detail">
       <section class="surface stack cashback-detail">
-        <h2>{{ detail.platform_name }}</h2>
+        <header class="cashback-platform">
+          <span class="cashback-logo" aria-hidden="true">
+            <img v-if="imageUrl(detail.logo_url) && !brokenLogos.has(detail.binding_id)" :src="imageUrl(detail.logo_url)"
+              width="40" height="40" alt="" @error="brokenLogos.add(detail.binding_id)">
+            <span v-else>{{ detail.platform_name.slice(0, 1) }}</span>
+          </span>
+          <h2>{{ detail.platform_name }}</h2>
+          <dl class="cashback-maximum">
+            <dt>{{ t('最高可得返利', 'Cashback máximo') }}</dt>
+            <dd>{{ money(detail.estimated_cents) }}</dd>
+          </dl>
+        </header>
         <p class="muted">{{ t('数据更新时间', 'Dados atualizados em') }} <time :datetime="detail.observed_at">{{ formattedDate(detail.observed_at) }}</time></p>
-        <dl class="cashback-metrics">
-          <div class="cashback-amount cashback-amount-current"><dt>{{ t('当前可得返利', 'Cashback atual') }}</dt><dd>{{ money(detail.current_cents) }}</dd><small>{{ t('当前返利比例', 'Taxa atual') }} {{ rate(detail.rebate_percent, '%') }}</small></div>
-          <div class="cashback-amount cashback-amount-estimate"><dt>{{ t('最高可得返利', 'Cashback máximo') }}</dt><dd>{{ money(detail.estimated_cents) }}</dd><small v-if="detail.estimated_wager_multiplier != null">{{ rate(detail.estimated_wager_multiplier, '×') }} · {{ rate(detail.estimated_rebate_percent, '%') }}</small></div>
-        </dl>
         <dl class="summary-list">
           <div><dt>{{ t('当前充值总额') }}</dt><dd>{{ money(detail.observed_deposit_cents) }}</dd></div>
           <div><dt>{{ t('当前投注额') }}</dt><dd>{{ money(detail.observed_valid_bet_cents) }}</dd></div>
           <div><dt>{{ t('本期待结算存款', 'Depósitos a liquidar') }}</dt><dd>{{ money(detail.deposit_cents) }}</dd></div>
           <div><dt>{{ t('本期有效投注额') }}</dt><dd>{{ money(detail.valid_bet_cents) }}</dd></div>
-          <div><dt>{{ t('命中打码挡位', 'Faixa de apostas atingida') }}</dt><dd>{{ rate(detail.matched_rebate_wager_multiplier, '×') }}</dd></div>
         </dl>
       </section>
     </template>
 
     <template v-else-if="!bindingId && !isHistory && results">
-      <article v-for="item in results.data" :key="item.binding_id" class="surface cashback-card">
-        <header class="cashback-platform">
-          <span class="cashback-logo" aria-hidden="true">
-            <img v-if="imageUrl(item.logo_url) && !brokenLogos.has(item.binding_id)" :src="imageUrl(item.logo_url)" width="40" height="40" alt="" loading="lazy" @error="brokenLogos.add(item.binding_id)">
-            <span v-else>{{ item.platform_name.slice(0, 1) }}</span>
-          </span>
-          <div>
-            <h2>{{ item.platform_name }}</h2>
-            <p v-if="previews[item.binding_id]?.observed_at" class="muted">{{ t('数据更新时间', 'Dados atualizados em') }} <time :datetime="previews[item.binding_id].observed_at">{{ formattedDate(previews[item.binding_id].observed_at) }}</time></p>
-            <p v-else-if="previews[item.binding_id] === null" class="muted">{{ t('平台数据暂未更新', 'Dados da plataforma indisponíveis no momento') }}</p>
-          </div>
-          <a class="cashback-details-link" :href="'#/cashback/' + item.binding_id"
-             @click.prevent="go('/cashback/' + item.binding_id)">
-            {{ t('查看明细', 'Ver detalhes') }} <span aria-hidden="true">›</span>
-          </a>
-        </header>
-        <dl class="cashback-metrics">
-          <div class="cashback-amount cashback-amount-current"><dt>{{ t('当前可得返利', 'Cashback atual') }}</dt><dd>{{ money(previews[item.binding_id]?.current_cents) }}</dd><small>{{ t('当前返利比例', 'Taxa atual') }} {{ rate(previews[item.binding_id]?.rebate_percent, '%') }}</small></div>
-          <div class="cashback-amount cashback-amount-estimate"><dt>{{ t('最高可得返利', 'Cashback máximo') }}</dt><dd>{{ money(previews[item.binding_id]?.estimated_cents) }}</dd><small v-if="previews[item.binding_id]?.estimated_wager_multiplier != null">{{ rate(previews[item.binding_id].estimated_wager_multiplier, '×') }} · {{ rate(previews[item.binding_id].estimated_rebate_percent, '%') }}</small></div>
+      <a v-for="item in results.data" :key="item.binding_id" class="surface cashback-card cashback-platform"
+        :href="'#/cashback/' + item.binding_id" @click.prevent="go('/cashback/' + item.binding_id)">
+        <span class="cashback-logo" aria-hidden="true">
+          <img v-if="imageUrl(item.logo_url) && !brokenLogos.has(item.binding_id)" :src="imageUrl(item.logo_url)"
+            width="40" height="40" alt="" loading="lazy" @error="brokenLogos.add(item.binding_id)">
+          <span v-else>{{ item.platform_name.slice(0, 1) }}</span>
+        </span>
+        <h2>{{ item.platform_name }}</h2>
+        <dl class="cashback-maximum">
+          <dt>{{ t('最高可得返利', 'Cashback máximo') }}</dt>
+          <dd v-if="previews[item.binding_id] === null" class="cashback-unavailable">{{ t('暂不可用', 'Indisponível') }}</dd>
+          <dd v-else>{{ money(previews[item.binding_id]?.estimated_cents) }}</dd>
         </dl>
-      </article>
+      </a>
       <EmptyState v-if="!results.data.length" :message="t('绑定平台后，可在这里查看自动派发的现金返利。', 'Vincule uma plataforma para acompanhar o cashback automático.')">
         <button class="primary" type="button" @click="go('/binding?return=%2Fcashback')">{{ t('绑定平台') }}</button>
       </EmptyState>
@@ -329,22 +323,21 @@ watchNotice(error, () => t('现金返利提醒', 'Aviso de cashback'), 'error')
   box-shadow: 0 5px 14px #03020255;
 }
 .cashback-card {
-  display: grid;
-  gap: 10px;
   border-color: #6b665c;
   border-top: 2px solid #c28b44;
   background: linear-gradient(140deg, #303039, #24262c 70%);
+  text-decoration: none;
 }
+.cashback-card:hover { border-color: var(--accent); }
+.cashback-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cashback-platform {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  align-items: start;
+  grid-template-columns: 44px minmax(0, 1fr) fit-content(48%);
+  align-items: center;
   gap: 8px;
 }
-.cashback-platform > div { align-self: center; min-width: 0; }
-.cashback-platform h2 { color: #fff8ef; font-size: 17px; line-height: 1.15; font-weight: 800; }
-.cashback-platform p, .cashback-record time { font-size: 12px; }
-.cashback-platform p, .cashback-record time { color: var(--cashback-secondary-text); }
+.cashback-platform h2 { min-width: 0; color: #fff8ef; font-size: 16px; line-height: 1.2; font-weight: 800; }
+.cashback-record time { color: var(--cashback-secondary-text); font-size: 12px; }
 .cashback-logo {
   display: grid;
   place-items: center;
@@ -357,42 +350,11 @@ watchNotice(error, () => t('现金返利提醒', 'Aviso de cashback'), 'error')
   color: var(--highlight);
 }
 .cashback-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.cashback-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-.cashback-amount {
-  min-width: 0;
-  padding: 10px clamp(7px, 2.5vw, 12px);
-  border: 1px solid;
-  border-radius: 10px;
-}
-.cashback-amount-current { background: #392813; border-color: #875a25; color: #ffd16d; }
-.cashback-amount-estimate { background: #143328; border-color: #397457; color: #a5f5c9; }
-.cashback-amount :is(dt, small) { font-size: 12px; }
-.cashback-amount small { display: block; margin-top: 3px; }
-.cashback-amount dd { margin: 4px 0 0; font-weight: 750; font-size: clamp(16px, 5.5vw, 24px); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.cashback-maximum { min-width: 0; margin: 0; text-align: right; color: #a5f5c9; }
+.cashback-maximum dt { color: var(--cashback-secondary-text); font-size: 12px; }
+.cashback-maximum dd { margin: 3px 0 0; font-weight: 750; font-size: clamp(16px, 4.8vw, 21px); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.cashback-maximum .cashback-unavailable { color: var(--cashback-secondary-text); font-size: 12px; }
 .cashback-credit { color: var(--highlight); font-variant-numeric: tabular-nums; }
-.cashback-details-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 44px;
-  padding: 0 8px;
-  border: 1px solid #8d6439;
-  border-radius: 8px;
-  background: #402e1d;
-  color: #ffd18a;
-  font-size: 12px;
-  font-weight: 750;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.cashback-details-link:hover { border-color: var(--accent); }
-.cashback-details-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cashback-detail .summary-list > div { border-color: var(--cashback-divider); }
 .cashback-records { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
 .cashback-record { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; }
