@@ -249,6 +249,7 @@ async function playRewardFlight(reduced, signal) {
 }
 
 function playBalance(target, signal) {
+  const progressTarget = Math.min(target, round.value.threshold_cents)
   return new Promise(resolve => {
     let frame
     let start
@@ -263,7 +264,7 @@ function playBalance(target, signal) {
       const count = Math.min(1, elapsed / 1350)
       const progress = Math.min(1, elapsed / rewardMotionMs)
       animatedBalance.value = Math.round(target * (1 - (1 - count) ** 2))
-      animatedProgress.value = target * progress
+      animatedProgress.value = progressTarget * progress
       if (progress === 1) finish()
       else frame = requestAnimationFrame(advance)
     }
