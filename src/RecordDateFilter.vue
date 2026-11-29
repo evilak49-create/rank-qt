@@ -183,24 +183,19 @@ function clearDates() {
   gap: 8px;
 }
 
+@media (max-width: 480px) {
+  .record-date-filter__grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 .record-date-filter__grid label {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 4px;
 }
 
 .record-date-filter__grid input {
-  min-width: 0;
-  width: 100%;
-  min-height: 42px;
   padding-inline: 8px;
-  color-scheme: dark;
-  font-size: 16px;
-}
-
-.record-date-filter__grid input::-webkit-date-and-time-value {
-  min-width: 0;
-  text-align: start;
 }
 
 .record-date-filter__actions {
