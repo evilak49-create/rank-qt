@@ -36,6 +36,15 @@
   padding: 11px clamp(12px, 4vw, 26px);
 }
 .home-gold .hero-default { object-fit: cover; object-position: right center; }
+.home-gold .hero-managed { visibility: visible; }
+.home-gold .banner-fade-enter-active { z-index: -1; transition: opacity 420ms ease; }
+/* Keep the outgoing image opaque underneath the incoming one to avoid a dark flash. */
+.home-gold .banner-fade-leave-active { transition: opacity 420ms step-end; }
+.home-gold .hero:not(.managed-banner) .banner-fade-leave-active { transition-timing-function: ease; }
+.home-gold .banner-fade-enter-from, .home-gold .banner-fade-leave-to { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .home-gold :is(.banner-fade-enter-active, .banner-fade-leave-active) { transition: none; }
+}
 .home-gold .hero-area::after { background: linear-gradient(90deg, #120a0575, transparent 71%); }
 .home-gold .hero-content {
   gap: 8px;

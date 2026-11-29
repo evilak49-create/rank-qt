@@ -1,7 +1,7 @@
 
 <script setup>
 import EmptyState from './EmptyState.vue'
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch, watchEffect } from 'vue'
 import { api, imageUrl } from './api'
 import heroArt from './assets/home-banner-gold.jpg'
 import brandLogo from './assets/qvip-wordmark.png'
@@ -35,13 +35,24 @@ const pageVisible = ref(false)
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const motionAllowed = ref(!reduceMotion.matches)
 const brokenBanners = ref(new Set())
-const loadedBanner = ref('')
+const loadedBanners = ref(new Set())
+const displayedBanner = ref(null)
 const banners = computed(() => blocks.banners.data.filter(item => imageUrl(item.image_url)).slice(0, 5))
 const banner = computed(() => banners.value[slide.value])
-const bannerSource = computed(() => banner.value && !brokenBanners.value.has(banner.value.id)
-  ? imageUrl(banner.value.image_url) : '')
-const managedBanner = computed(() => Boolean(bannerSource.value) && loadedBanner.value === bannerSource.value)
-watch(bannerSource, () => { loadedBanner.value = '' }, { flush: 'sync' })
+const bannerSource = computed(() => imageUrl(banner.value?.image_url))
+const pendingBanner = computed(() => {
+  const source = bannerSource.value
+  return source && !loadedBanners.value.has(source) && !brokenBanners.value.has(source) ? source : ''
+})
+const managedBanner = computed(() => Boolean(displayedBanner.value?.source))
+watchEffect(() => {
+  if (pendingBanner.value) return
+  const source = bannerSource.value
+  displayedBanner.value = banner.value && {
+    item: banner.value,
+    source: loadedBanners.value.has(source) ? source : '',
+  }
+})
 const selection = computed(() => props.member && props.route.query.get('tab') === 'favorites' ? 'favorites' : 'featured')
 const selectedBlock = computed(() => blocks[selection.value])
 let touchStart
@@ -162,12 +173,15 @@ function copyTextForError() { return props.copy.error }
     <h1 class="visually-hidden">{{ copy.title }}</h1>
     <section class="hero" :class="{ 'managed-banner': managedBanner }" :aria-label="copy.slides"
              @touchstart.passive="startSwipe" @touchend.passive="endSwipe" @touchcancel.passive="cancelSwipe">
-      <button class="hero-area" @click="go(banner?.target || '/platforms')" :aria-label="banner?.name || copy.browse">
+      <button class="hero-area" @click="go(displayedBanner?.item.target || '/platforms')" :aria-label="displayedBanner?.item.name || copy.browse">
         <img v-if="!managedBanner" class="hero-art hero-default" :src="heroArt" alt="">
-        <img v-if="bannerSource" :key="bannerSource" class="hero-art hero-managed" :src="bannerSource" alt=""
-             @load="loadedBanner = bannerSource" @error="brokenBanners.add(banner.id)">
+        <img v-if="pendingBanner" :key="pendingBanner" :src="pendingBanner" alt="" hidden
+             @load="loadedBanners.add($event.currentTarget.src)" @error="brokenBanners.add($event.currentTarget.src)">
+        <Transition name="banner-fade">
+          <img v-if="managedBanner" :key="displayedBanner.source" class="hero-art hero-managed" :src="displayedBanner.source" alt="">
+        </Transition>
         <span v-if="!managedBanner" class="hero-content">
-          <strong v-if="banner">{{ banner.name }}</strong>
+          <strong v-if="displayedBanner">{{ displayedBanner.item.name }}</strong>
           <template v-else>
             <strong>{{ copy.heroLead }} <em>{{ copy.heroAccent }}</em></strong>
             <small>{{ copy.subtitle }}</small>
