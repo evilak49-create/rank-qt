@@ -16,7 +16,7 @@ import ContentPages from './pages/ContentPages.vue'
 import CashWalletPage from './pages/CashWalletPage.vue'
 import CheckinPage from './pages/CheckinPage.vue'
 import FundRecordsPage from './pages/FundRecordsPage.vue'
-import RescueFundPage from './pages/RescueFundPage.vue'
+import RescuePackets from './RescuePackets.vue'
 import WithdrawalHistoryPage from './pages/WithdrawalHistoryPage.vue'
 import CashbackPage from './pages/CashbackPage.vue'
 import PlatformPages from './pages/PlatformPages.vue'
@@ -52,7 +52,7 @@ const pages = [
   [/^\/(?:cashback|points)$/, '现金返利', CashbackPage, true],
   [/^\/cashback\/records$/, '返利记录', CashbackPage, true],
   [/^\/cashback\/\d+$/, '返利明细', CashbackPage, true],
-  [/^\/rescue-fund$/, '救援金', RescueFundPage, true],
+  [/^\/(?:my-packets|rescue-fund)$/, '我的红包', RescuePackets, true],
   [/^\/rescue-fund\/records$/, '救援金领取记录', FundRecordsPage, true],
   [/^\/bindings$/, '绑定平台', PlatformPages, true],
   [/^\/bindings\/\d+$/, '绑定详情', PlatformPages, true],
@@ -71,7 +71,7 @@ const pages = [
   [/^\/protection\/claims$/, '申诉记录', MemberPages, true],
   [/^\/protection\/claims\/new$/, '申请保障', MemberPages, true],
   [/^\/protection\/claims\/\d+$/, '申诉详情', MemberPages, true],
-  [/^\/red-packets$/, '我的红包', MemberPages, true],
+  [/^\/red-packets$/, '邀请', MemberPages, true],
   [/^\/red-packets\/invites$/, '邀请明细', MemberPages, true],
   [/^\/red-packets\/withdraw$/, '申请提现', MemberPages, true],
   [/^\/red-packets\/withdrawals\/\d+$/, '提现详情', MemberPages, true],
@@ -308,16 +308,15 @@ onBeforeUnmount(() => window.removeEventListener('cash-club-session-expired', se
                      @reminder-seen="pwaReminderSeen = true"
                     @dismiss="pwaBannerDismissed = true" />
   <HomePage v-if="viewRoute.path === '/' && viewReady" :route="viewRoute" :language="language" :copy="copy" :member="member" :card-bindings="cardBindings"
-            @language="language = $event" />
+            @language="language = $event" @refresh-member="refreshMember" />
   <template v-else>
     <header v-if="viewRoute.path !== '/support'" class="page-topbar">
-      <div class="wrap page-header" :class="{ 'has-page-action': viewRoute.path === '/rescue-fund', 'has-records-link': recordsLink || dateFilterHeader }">
+      <div class="wrap page-header" :class="{ 'has-records-link': recordsLink || dateFilterHeader }">
         <button class="page-back" :aria-label="t('返回')" @click="back(fallback())">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>
         </button>
         <h1>{{ viewRoute.path === '/' ? copy.favorites : viewTitle }}</h1>
-        <div v-if="viewRoute.path === '/rescue-fund'" id="rescue-fund-actions" class="page-action"></div>
-        <a v-else-if="recordsLink" class="page-action page-records-link" :href="'#' + recordsLink[0]"
+        <a v-if="recordsLink" class="page-action page-records-link" :href="'#' + recordsLink[0]"
            @click.prevent="go(recordsLink[0])">{{ t(recordsLink[1]) }}</a>
         <div v-else-if="dateFilterHeader" id="record-date-filter-actions" class="page-action"></div>
         <a v-else-if="viewRoute.path !== '/red-packets'" class="page-home" href="#/" :aria-label="t('返回首页')" @click.prevent="go('/')">✦</a>

@@ -2,10 +2,9 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import redPacketEntry from './assets/red-packet-entry.png'
 import { useLocale } from './locale.js'
-import { formatBrl } from './money.js'
 import { go } from './navigation'
 
-defineProps({ balance: { type: Number, required: true } })
+defineProps({ count: { type: Number, required: true } })
 const { t } = useLocale()
 const entry = ref(null)
 const position = ref(null)
@@ -62,7 +61,7 @@ function endDrag(event) {
 
 function openRewards(event) {
   if (suppressClick && (event.detail > 0 || event.pointerType)) return
-  go('/red-packets')
+  go('/my-packets')
 }
 
 onMounted(() => {
@@ -78,14 +77,16 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <a ref="entry" class="home-red-packet-entry" href="#/red-packets"
+  <a ref="entry" class="home-red-packet-entry" href="#/my-packets"
      :class="{ 'is-positioned': position, 'is-dragging': dragging }"
      :style="position && { left: position.left + 'px', top: position.top + 'px' }"
-     :aria-label="t('我的红包') + ' · ' + formatBrl(balance)" draggable="false"
+     :aria-label="t('我的红包') + ' · ' + t(count + ' 个待拆', count + ' para abrir')" draggable="false"
      @pointerdown="beginDrag" @pointermove="moveDrag" @pointerup="endDrag"
      @pointercancel="endDrag" @lostpointercapture="endDrag" @click.prevent="openRewards">
-    <strong>{{ formatBrl(balance) }}</strong>
-    <img :src="redPacketEntry" width="63" height="63" alt="" draggable="false">
+    <strong>{{ t(count + ' 个待拆', count + ' para abrir') }}</strong>
+    <span class="home-envelope-stack" aria-hidden="true">
+      <img v-for="i in Math.min(count, 3)" :key="i" :src="redPacketEntry" width="63" height="63" :style="{ '--layer': i - 1 }" alt="" draggable="false">
+    </span>
   </a>
 </template>
 
@@ -115,10 +116,13 @@ onUnmounted(() => {
   font-variant-numeric: tabular-nums;
 }
 .home-red-packet-entry img {
+  position: absolute;
   display: block;
   object-fit: contain;
   filter: drop-shadow(0 4px 4px #13021690);
+  transform: translateX(calc(-5px * var(--layer))) rotate(calc(-9deg * var(--layer)));
 }
+.home-envelope-stack { position: relative; width: 63px; height: 63px; }
 .home-red-packet-entry.is-positioned { inset-inline-end: auto; }
 .home-red-packet-entry.is-dragging { cursor: grabbing; }
 @media (prefers-reduced-motion: no-preference) {

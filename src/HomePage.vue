@@ -5,7 +5,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch, watchEffect } f
 import { api, imageUrl } from './api'
 import heroArt from './assets/home-banner-gold.jpg'
 import brandLogo from './assets/qvip-wordmark.png'
-import HomeRedPacketEntry from './HomeRedPacketEntry.vue'
+import RescuePackets from './RescuePackets.vue'
 import PlatformCard from './PlatformCard.vue'
 import { icons } from './icons'
 import { go } from './navigation'
@@ -13,7 +13,7 @@ import { useLocale } from './locale.js'
 import './home.css'
 
 const props = defineProps({ route: Object, member: Object, cardBindings: Map, language: String, copy: Object })
-const emit = defineEmits(['language'])
+const emit = defineEmits(['language', 'refresh-member'])
 const { t } = useLocale()
 const blocks = reactive({
   banners: { path: '/content/banners', data: [], state: 'loading' },
@@ -21,13 +21,12 @@ const blocks = reactive({
   featured: { path: '/platforms/featured', data: [], state: 'loading' },
   favorites: { path: '/platform-favorites', data: [], state: 'loading' },
 })
-const shortcuts = { bind: '/binding', cashback: '/cashback', rescue: '/rescue-fund', support: '/support' }
+const shortcuts = { bind: '/binding', cashback: '/cashback', rescue: '/my-packets', support: '/support' }
 const languages = [
   { id: 'zh-CN', name: '简体中文' },
   { id: 'pt-BR', name: 'Português' },
 ]
 const localeSheet = ref(null)
-const redPacketBalance = ref(null)
 const currentLanguage = computed(() => languages.find(item => item.id === props.language))
 const slide = ref(0)
 const bannerSwipeActive = ref(false)
@@ -129,21 +128,6 @@ watch(() => [props.route.key, props.member?.id], () => {
   if (selection.value === 'favorites') loadBlock(blocks.favorites)
 }, { immediate: true })
 
-watch(() => props.member?.id, async (memberId, _, onCleanup) => {
-  redPacketBalance.value = null
-  if (memberId == null) return
-  const controller = new AbortController()
-  onCleanup(() => controller.abort())
-  try {
-    const { data } = await api('/red-packets/summary', { signal: controller.signal, background: true })
-    if (!controller.signal.aborted && Number.isSafeInteger(data?.balance_cents) && data.balance_cents >= 0) {
-      redPacketBalance.value = data.balance_cents
-    }
-  } catch {
-    // The regular red packet tab remains available if the balance request fails.
-  }
-}, { immediate: true, flush: 'sync' })
-
 import { watchNotice } from './feedback'
 watchNotice(() => selectedBlock.value.state === 'error' ? copyTextForError() : '', () => selection.value === 'favorites' ? '收藏加载失败' : '推荐平台加载失败', 'error')
 function copyTextForError() { return props.copy.error }
@@ -230,7 +214,7 @@ function copyTextForError() { return props.copy.error }
     </section>
   </main>
 
-  <HomeRedPacketEntry v-if="redPacketBalance !== null" :balance="redPacketBalance" />
+  <RescuePackets v-if="member" :key="member.id" :member="member" home @refresh-member="emit('refresh-member')" />
 
   <dialog ref="localeSheet" class="locale-sheet" aria-labelledby="locale-title" @click.self="localeSheet.close()">
     <div class="locale-panel">

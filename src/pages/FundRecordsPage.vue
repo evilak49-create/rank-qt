@@ -22,6 +22,7 @@ let requestedPage = 1
 const labels = {
   rebate: ['返利', 'Cashback'],
   rescue_fund: ['救援金', 'Auxílio'],
+  rescue_packet: ['救援红包', 'Bônus de auxílio'],
   checkin: ['签到奖励', 'Recompensa de check-in'],
   manual_adjustment: ['人工调账', 'Ajuste de saldo'],
   withdrawal: ['提现', 'Saque'],

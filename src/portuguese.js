@@ -213,6 +213,7 @@ export const portuguese = {
   "成功": "Concluído",
   "我的保障": "Minhas proteções",
   "我的红包": "Meus bônus",
+  "邀请": "Convites",
   "所需投注额": "Valor mínimo em apostas",
   "报价已失效，请重新查询。": "A cotação expirou. Consulte novamente.",
   "拆开红包": "Abrir bônus",

@@ -17,7 +17,7 @@ const checkinRequest = new AbortController()
 const quickLinks = [
   ['/binding', '绑定平台', icons.bind],
   ['/cashback', '现金返利', icons.cashWallet],
-  ['/rescue-fund', '救援金', icons.protection],
+  ['/my-packets', '我的红包', icons.protection],
 ]
 const accountLinks = [
   ['/shop/redemptions', '兑换记录', icons.shop],
