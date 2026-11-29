@@ -34,7 +34,7 @@ async function act() {
   if (!state.value.tiers?.length) return
   working.value = true
   try {
-    state.value = (await api('/check-in', { method: 'POST' })).data
+    state.value = (await api('/check-in', { method: 'POST', timeoutMs: 55_000 })).data
     showNotice('签到成功', state.value.reward_cents > 0
       ? t('今日获得 ', 'Recebido hoje: ') + formatBrl(state.value.reward_cents)
       : '今日签到已记录', 'success')
@@ -64,6 +64,7 @@ onUnmounted(() => document.removeEventListener('visibilitychange', refreshWhenVi
       <h2>{{ t('签到规则') }}</h2>
       <ol>
         <li>{{ t('按站点业务时区计算日期，每天可签到一次。') }}</li>
+        <li>{{ t('当天在任一已绑定平台成功充值后即可签到。') }}</li>
         <li>{{ t('连续签到达到活动档位后，现金奖励自动计入可用余额。', 'A recompensa em dinheiro é creditada no saldo disponível ao atingir uma meta de check-ins consecutivos.') }}</li>
         <li>{{ t('中断签到后，下次从第 1 天重新开始。完成本轮最高档后，下次签到开启新一轮。') }}</li>
         <li>{{ t('各轮奖励按该轮开始时生效的活动规则计算，可在资金明细查看到账记录。', 'Cada ciclo segue as regras em vigor no início. Consulte as movimentações para ver os créditos.') }}</li>
