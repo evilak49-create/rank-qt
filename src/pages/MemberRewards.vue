@@ -2,7 +2,7 @@
 import EmptyState from '../EmptyState.vue'
 import { createRequestId } from '../requestId.js'
 import { useLocale } from '../locale.js'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api } from '../api'
 import { icons } from '../icons'
 import { currentRoute, go, resume, safePath } from '../navigation'
@@ -40,7 +40,14 @@ const linkVisible = ref(false)
 const reveal = ref(null)
 const claimKind = ref('')
 const unsealing = ref(false)
+const revealedReward = ref(null)
+const flyingReward = ref(null)
+const balanceAmount = ref(null)
+const animatedBalance = ref(null)
+const animatedProgress = ref(null)
 const lastInvitation = ref(null)
+const claimPlayback = new AbortController()
+const rewardMotionMs = 2500
 let revealTimer
 let claimsTimer
 let claimsRefresh
@@ -50,23 +57,17 @@ const withdrawalStatusLabel = order => t(order.rejection_deducted ? '已拒绝�
 const round = computed(() => packets.value?.round)
 const pageCopy = computed(() => packets.value?.page_copy)
 const ready = computed(() => canWithdraw(round.value))
-const claimCards = computed(() => {
+const displayBalance = computed(() => animatedBalance.value ?? round.value?.balance_cents)
+const displayProgress = computed(() => animatedProgress.value ?? round.value?.balance_cents)
+const claimStack = computed(() => {
   const claims = packets.value?.claims
-  if (!claims || !round.value) return []
+  if (!claims || !round.value) return null
+  const free = claims.daily.reward_cents === null ? 1 : 0
+  const invites = claims.pending_invites
   const eligible = round.value.remaining_cents > 0 && round.value.frozen_cents === 0
-  return [
-    { kind: 'daily', title: t('每日免费红包', 'Bônus diário grátis'),
-      action: t('拆免费红包', 'Abrir bônus diário'), reward: claims.daily.reward_cents,
-      status: claims.daily.reward_cents !== null ? t('明日可再领', 'Disponível novamente amanhã')
-        : eligible ? t('今日可领 · 每天免费拆一次', 'Disponível hoje · uma abertura grátis por dia')
-          : t('下一轮开启后可拆', 'Abra na próxima rodada'),
-      enabled: eligible && claims.daily.reward_cents === null, count: 0 },
-    { kind: 'invite', title: t('邀请红包', 'Bônus de convite'),
-      action: t('拆一个邀请红包', 'Abrir um bônus de convite'), reward: lastInvitation.value,
-      status: t('待拆红包', 'Bônus para abrir') + ' · ' + claims.pending_invites
-        + (!eligible && claims.pending_invites > 0 ? ' · ' + t('留待下一轮', 'Guardados para a próxima rodada') : ''),
-      enabled: eligible && claims.pending_invites > 0, count: claims.pending_invites },
-  ]
+  const available = eligible ? free + invites : 0
+  const behind = Math.max(0, free + invites - (revealedReward.value === null ? 1 : 0))
+  return { free, invites, available, behind, kind: free ? 'daily' : 'invite' }
 })
 const inviteLink = computed(() => {
   const relative = packets.value?.invite_url
@@ -200,44 +201,132 @@ async function refreshClaims() {
   }
 }
 
-async function openClaim(card) {
-  if (working.value || !card.enabled) return
+function claimPause(ms, signal) {
+  if (signal.aborted) return Promise.resolve()
+  return new Promise(resolve => {
+    const timer = setTimeout(finish, ms)
+    function finish() {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', finish)
+      resolve()
+    }
+    signal.addEventListener('abort', finish, { once: true })
+  })
+}
+
+async function playRewardFlight(reduced, signal) {
+  const label = flyingReward.value
+  const total = balanceAmount.value
+  if (!label || !total || signal.aborted) return
+  const amount = total.getBoundingClientRect()
+  const card = total.closest('.reward-balance').getBoundingClientRect()
+  const bounds = label.getBoundingClientRect()
+  const endX = Math.min(amount.right + 8, card.right - bounds.width - 10) - bounds.left
+  const endY = amount.top + (amount.height - bounds.height) / 2 - bounds.top
+  const arrive = `translate(${endX}px, ${endY}px)`
+  if (reduced) {
+    label.style.transform = arrive
+    await claimPause(500, signal)
+    return
+  }
+
+  const flight = label.animate([
+    { opacity: 0, transform: 'translateY(62px)', offset: 0 },
+    { opacity: 1, transform: 'translateY(35px)', offset: .16 },
+    { opacity: 1, transform: arrive, offset: 1 },
+  ], { duration: rewardMotionMs, fill: 'both' })
+  const cancel = () => flight.cancel()
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    await flight.finished
+    await claimPause(500, signal)
+    if (!signal.aborted) label.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' })
+  } catch (failure) {
+    if (!signal.aborted) throw failure
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
+}
+
+function playBalance(target, signal) {
+  return new Promise(resolve => {
+    let frame
+    let start
+    function finish() {
+      cancelAnimationFrame(frame)
+      signal.removeEventListener('abort', finish)
+      resolve()
+    }
+    function advance(now) {
+      start ??= now
+      const elapsed = now - start
+      const count = Math.min(1, elapsed / 1350)
+      const progress = Math.min(1, elapsed / rewardMotionMs)
+      animatedBalance.value = Math.round(target * (1 - (1 - count) ** 2))
+      animatedProgress.value = target * progress
+      if (progress === 1) finish()
+      else frame = requestAnimationFrame(advance)
+    }
+    signal.addEventListener('abort', finish, { once: true })
+    frame = requestAnimationFrame(advance)
+  })
+}
+
+async function openClaim() {
+  if (working.value || !claimStack.value?.available) return
+  const kind = claimStack.value.kind
+  const { signal } = claimPlayback
   claimsRefresh?.abort()
   error.value = ''
   info.value = ''
   working.value = true
-  claimKind.value = card.kind
-  if (card.kind === 'invite') lastInvitation.value = null
-  const key = card.kind === 'daily' ? openKey + ':daily:' + packets.value.claims.daily.business_date : openKey + ':invite'
+  claimKind.value = kind
+  const key = kind === 'daily' ? openKey + ':daily:' + packets.value.claims.daily.business_date : openKey + ':invite'
+  let receipt
   try {
-    const { data } = await api(home + '/claim/' + card.kind, { body: { request_id: getAttempt(key) } })
+    const { data } = await api(home + '/claim/' + kind, { body: { request_id: getAttempt(key) } })
     clearAttempt(key)
-    if (currentRoute.value.key !== props.route.key) return
+    if (signal.aborted || currentRoute.value.key !== props.route.key) return
     if (data.round.closed_at || data.round.id !== round.value?.id) {
       await load()
       return
     }
-    function finish() {
-      packets.value = { ...packets.value, round: data.round, claims: data.claims }
-      if (card.kind === 'invite') lastInvitation.value = data.reward_cents
-      claimKind.value = ''
-      unsealing.value = false
-      working.value = false
-    }
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) finish()
-    else {
+    receipt = data
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate
+    if (!reduced) {
       unsealing.value = true
-      revealTimer = setTimeout(finish, 510)
+      await claimPause(510, signal)
     }
+    if (signal.aborted) return
+    unsealing.value = false
+    if (kind === 'invite') lastInvitation.value = data.reward_cents
+    packets.value = { ...packets.value, claims: data.claims }
+    revealedReward.value = data.reward_cents
+    await nextTick()
+    await playRewardFlight(reduced, signal)
+    if (signal.aborted) return
+    if (reduced) revealedReward.value = null
+    else animatedBalance.value = animatedProgress.value = 0
+    packets.value = { ...packets.value, round: data.round }
+    if (!reduced) await playBalance(data.round.balance_cents, signal)
   } catch (failure) {
+    if (signal.aborted) return
+    if (receipt) {
+      // Display the confirmed receipt even if motion playback was interrupted.
+      packets.value = { ...packets.value, round: receipt.round, claims: receipt.claims }
+      return
+    }
     if (failure.status === 409) {
       clearAttempt(key)
       await load()
     }
     showError(failure)
   } finally {
-    if (!unsealing.value) {
+    if (!signal.aborted) {
       claimKind.value = ''
+      unsealing.value = false
+      revealedReward.value = null
+      animatedBalance.value = animatedProgress.value = null
       working.value = false
     }
   }
@@ -352,6 +441,7 @@ onMounted(() => {
   claimsTimer = setInterval(refreshClaims, 20000)
 })
 onBeforeUnmount(() => {
+  claimPlayback.abort()
   document.removeEventListener('visibilitychange', refreshClaims)
   claimsRefresh?.abort()
   clearInterval(claimsTimer)
@@ -388,7 +478,7 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
           <img :src="packetOpened" alt="">
           <div>
             <h2>{{ t(pageCopy?.balance_title || '累计红包') }}</h2>
-            <strong>{{ money(round.balance_cents) }}</strong>
+            <strong ref="balanceAmount">{{ money(displayBalance) }}</strong>
           </div>
         </div>
         <div class="reward-panel">
@@ -397,22 +487,33 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
             <strong v-else-if="round.remaining_cents > 0">{{ t('还差') }} <em>{{ money(round.remaining_cents) }}</em> {{ t('可提现') }}</strong>
             <strong v-else>{{ t('已达到提现目标') }}</strong>
           </div>
-          <progress class="reward-progress" :value="round.balance_cents" :max="round.threshold_cents" :aria-label="t('提现进度')"></progress>
+          <progress class="reward-progress" :value="displayProgress" :max="round.threshold_cents" :aria-label="t('提现进度')"></progress>
           <div class="reward-progress-values">
-            <span>{{ t('已累计', 'Acumulado') }} {{ money(round.balance_cents) }}</span>
+            <span>{{ t('已累计', 'Acumulado') }} {{ money(displayBalance) }}</span>
             <span>{{ t('提现门槛', 'Meta de saque') }} {{ money(round.threshold_cents) }}</span>
           </div>
-          <section v-for="card in claimCards" :key="card.kind" class="reward-claim" :aria-label="card.title">
-            <h3>{{ card.title }}</h3>
-            <div class="reward-claim-scene" aria-hidden="true" :data-phase="claimKind === card.kind && unsealing ? 'opening' : card.reward !== null ? 'opened' : 'sealed'">
-              <img v-if="card.count > (card.reward !== null ? 0 : 1)" :src="claimSealed" class="claim-behind left" alt="">
-              <img v-if="card.count > (card.reward !== null ? 1 : 2)" :src="claimSealed" class="claim-behind right" alt="">
-              <img :src="card.reward !== null ? claimOpened : claimSealed" class="claim-front" alt="">
+          <section v-if="claimStack" class="reward-claim" :aria-label="t('待拆红包', 'Bônus para abrir')">
+            <h3>{{ t('待拆红包', 'Bônus para abrir') }}</h3>
+            <div class="reward-claim-scene" aria-hidden="true" :data-phase="unsealing ? 'opening' : revealedReward !== null ? 'opened' : claimStack.available ? 'sealed' : 'empty'">
+              <img v-if="claimStack.behind >= 3" :src="claimSealed" class="claim-behind far" alt="">
+              <img v-if="claimStack.behind >= 2" :src="claimSealed" class="claim-behind right" alt="">
+              <img v-if="claimStack.behind >= 1" :src="claimSealed" class="claim-behind left" alt="">
+              <img :src="revealedReward !== null ? claimOpened : claimSealed" class="claim-front" alt="">
             </div>
-            <p v-if="card.reward !== null" class="claim-reward" role="status">{{ t('已领取', 'Recebido') }} {{ money(card.reward) }}</p>
-            <p class="claim-state">{{ card.status }}</p>
-            <button class="claim-button" :disabled="working || !card.enabled" @click="openClaim(card)">
-              {{ claimKind === card.kind ? t('正在拆开…', 'Abrindo…') : card.kind === 'daily' && card.reward !== null ? t('今日已领取', 'Já recebido hoje') : card.action }}
+            <p v-if="revealedReward !== null" ref="flyingReward" class="claim-reward" role="status">+{{ money(revealedReward).replace(/\s+/g, '') }}</p>
+            <p class="claim-count">{{ t('可拆次数', 'Aberturas disponíveis') }} <strong>{{ claimStack.available }}</strong></p>
+            <p class="claim-state">
+              <span class="claim-free">{{ t('每日免费', 'Grátis por dia') }} <strong>{{ claimStack.free }}/1</strong></span>
+              <span class="claim-invite">{{ t('邀请待拆', 'Convites para abrir') }} <strong>{{ claimStack.invites }}</strong></span>
+            </p>
+            <p class="claim-state">{{ t('每天免费重置一次', 'A abertura grátis é renovada diariamente') }}</p>
+            <p v-if="!claimStack.available && claimStack.invites > 0 && !working" class="claim-state">
+              {{ t('待拆邀请红包留到下一轮', 'Os bônus de convite não abertos ficam para a próxima rodada') }}
+            </p>
+            <button class="claim-button" :disabled="working || !claimStack.available" @click="openClaim">
+              {{ claimKind ? (revealedReward !== null ? t('红包已拆开', 'Bônus aberto') : t('正在拆开…', 'Abrindo…'))
+                : !claimStack.available ? t('暂无可拆红包', 'Nenhum bônus para abrir')
+                  : claimStack.kind === 'daily' ? t('拆免费红包', 'Abrir bônus diário') : t('拆邀请红包', 'Abrir bônus de convite') }}
             </button>
           </section>
           <button class="reward-cta" :disabled="ready ? working : !inviteLink" @click="ready ? go(withdraw) : shareInvite()">
@@ -539,19 +640,23 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 </template>
 
 <style scoped>
-.reward-claim { text-align:center; padding:14px; border:1px solid #ad5549; border-radius:15px; color:#fff2dc; background:radial-gradient(ellipse at 50% 0%,#a8303c,#691d2c 80%); }
+.reward-balance strong { display:block; width:fit-content; max-width:100%; }
+.reward-claim { position:relative; text-align:center; padding:14px; border:1px solid #2d7074; border-radius:15px; color:#fff2dc; background:radial-gradient(ellipse at 50% 38%,#146570 0%,#0a414a 45%,#052931 83%); }
 .reward-claim h3 { margin:0; font-size:16px; }
-.reward-claim-scene { position:relative; width:150px; height:118px; margin-inline:auto; }
-.reward-claim-scene img { position:absolute; width:70px; height:112px; inset:3px auto auto 40px; object-fit:contain; filter:drop-shadow(0 5px 7px #4b12218a); }
+.reward-claim-scene { position:relative; width:min(100%, 238px); height:191px; margin:7px auto 2px; }
+.reward-claim-scene img { position:absolute; width:114px; height:182px; inset:6px auto auto calc(50% - 57px); object-fit:contain; filter:drop-shadow(0 5px 7px #08232b9c); }
 .claim-front { z-index:1; }
-.claim-behind.left { transform:translate(-22px,-5px) rotate(-15deg); }
-.claim-behind.right { transform:translate(22px,-5px) rotate(15deg); }
+.claim-behind.far { transform:translate(-43px,-9px) rotate(-22deg) scale(.90); }
+.claim-behind.left { transform:translate(-25px,-5px) rotate(-12deg) scale(.96); }
+.claim-behind.right { transform:translate(36px,-7px) rotate(17deg) scale(.96); }
 .reward-claim-scene[data-phase='opening'] .claim-front { animation:member-claim-unseal .5s ease both; }
-.reward-claim-scene[data-phase='opened'] .claim-front, .claim-reward { animation:member-claim-reveal .27s ease both; }
-.claim-state { color:#ffdfce; font-size:12px; margin:0 0 6px; }
-.claim-reward { margin:0; font-weight:800; color:#ffe0a1; font-variant-numeric:tabular-nums; }
-.claim-button { width:100%; min-height:44px; padding:6px 12px; border-radius:10px; color:#711f29; background:#ffdc98; font-weight:800; }
-.claim-button:disabled { color:#ffe5cf; background:#5c1828; opacity:1; }
+.reward-claim-scene[data-phase='opened'] .claim-front { animation:member-claim-reveal .27s ease both; }
+.reward-claim-scene[data-phase='empty'] .claim-front { opacity:.4; }
+.claim-count { margin:0 0 2px; }
+.claim-state { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 12px; color:#c6e7e3; font-size:12px; margin:0 0 4px; }
+.claim-reward { position:absolute; top:151px; inset-inline:10px; width:max-content; max-width:calc(100% - 20px); margin:0 auto; padding:6px 12px; border-radius:22px; z-index:2; pointer-events:none; font-weight:800; background:#ffdc98; color:#70232c; box-shadow:0 6px 18px #08283188; font-variant-numeric:tabular-nums; }
+.claim-button { width:100%; min-height:44px; margin-top:7px; padding:6px 12px; border-radius:10px; color:#711f29; background:#ffdc98; font-weight:800; }
+.claim-button:disabled { color:#c6e7e3; background:#123b43; opacity:1; }
 @keyframes member-claim-unseal { 28% { transform:translateY(-8px) rotate(-9deg); } 60% { transform:translateY(-10px) rotate(8deg) scale(1.12); } }
 @keyframes member-claim-reveal { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
 .reward-opening-description { text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
