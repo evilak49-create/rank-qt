@@ -330,6 +330,7 @@ export const portuguese = {
   "登录提醒": "Aviso de login",
   "目标": "Meta",
   "短信找回暂不可用，请联系人工客服。": "A recuperação por SMS está indisponível. Entre em contato com o atendimento.",
+  "平台未返回可验证的绑定手机号。": "A plataforma não informou um telefone vinculado que possa ser verificado.",
   "短信验证码": "Código por SMS",
   "确认修改": "Confirmar alteração",
   "确认兑换": "Confirmar resgate",

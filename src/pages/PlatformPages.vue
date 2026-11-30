@@ -82,6 +82,7 @@ const bindingTotals = ref(null)
 const totalsError = ref('')
 const phone = ref('')
 const code = ref('')
+const bindingNeedsSms = ref(false)
 const defaultRating = 5
 const rating = ref(defaultRating)
 const reviewBody = ref('')
@@ -109,7 +110,7 @@ const rebateWager = computed(() => formatRule(platform.value?.min_rebate_wager_m
 const platformDescription = computed(() => platform.value?.description?.trim())
 const activeBinding = computed(() => ownBindings.value.find(item => String(item.platform_id) === String(selected.value?.id)))
 const reviewBinding = computed(() => ownBindings.value.some(item => String(item.platform_id) === props.route.params.id))
-const requiresCode = computed(() => !props.member?.phone_verified_at || nationalPhone(phone.value) !== nationalPhone(props.member.phone))
+const requiresCode = computed(() => bindingNeedsSms.value || !props.member?.phone_verified_at || nationalPhone(phone.value) !== nationalPhone(props.member.phone))
 const bindingVerification = ref(null)
 const bindingCaptcha = ref(null)
 const bindingTurnstileToken = ref('')
@@ -639,6 +640,7 @@ function bindAccount() {
     } catch (failure) {
       if (useImage && current()) await refreshBindingCaptcha()
       if (useCloudflare && current()) bindingTurnstileReset.value++
+      if (!useImage && !useCloudflare && current() && failure.errors?.code) bindingNeedsSms.value = true
       const notFound = '未查到符合条件的推广账号'
       if (failure.status === 422 &&
           (failure.errors?.phone?.includes(notFound) || failure.message === notFound)) {
@@ -1003,7 +1005,7 @@ watchNotice(status, text => text?.startsWith('验证码') ? '验证码已发送'
         </template>
         <form v-else class="stack" @submit.prevent="bindAccount">
           <label class="field">{{ t('平台账号') }}
-            <input v-model.trim="phone" type="tel" maxlength="32" autocomplete="tel" required :disabled="busy" @input="code = ''; status = ''">
+            <input v-model.trim="phone" type="text" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required :disabled="busy" @input="code = ''; status = ''; bindingNeedsSms = false">
           </label>
           <div v-if="bindingMode === 'sms'" class="code-row">
             <label class="field">{{ t('短信验证码') }}
