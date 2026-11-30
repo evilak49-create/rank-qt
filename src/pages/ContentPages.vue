@@ -54,7 +54,7 @@ watchNotice(error, () => props.route.path.startsWith('/help') ? '帮助中心加
   <div class="stack">
     <div v-if="!busy && error" class="state"><button class="text-button" @click="load()">{{ t('重试') }}</button></div>
     <template v-else-if="!busy && Array.isArray(data)">
-      <ul v-if="data.length" class="row-list">
+      <ul v-if="data.length" class="row-list" :class="{ 'help-article-list': route.path === '/help' }">
         <li v-for="item in data" :key="item.id">
           <button @click="go(route.path + '/' + item.id)">
             <span><strong>{{ item.title }}</strong><small>{{ date(item.published_at) }}</small></span><span aria-hidden="true">›</span>
@@ -92,3 +92,14 @@ watchNotice(error, () => props.route.path.startsWith('/help') ? '帮助中心加
     </dialog>
   </div>
 </template>
+
+<style scoped>
+.help-article-list > li:hover:has(> button:only-child) { border-color: var(--line); }
+
+.help-article-list > li > button:focus-visible {
+  border-radius: inherit;
+  background: var(--surface-raised);
+  outline: none;
+}
+.help-article-list > li > button:focus-visible strong { text-decoration: underline; }
+</style>
