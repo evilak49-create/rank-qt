@@ -236,7 +236,7 @@ function previewFunds() {
   quoteTimer = setTimeout(async () => {
     try {
       const { data } = await api('/platform-funds/preview', {
-        body: { binding_id: binding.value.id, amount_cents: amountCents.value }, signal,
+        body: { binding_id: binding.value.id, amount_cents: amountCents.value }, signal, background: true,
       })
       if (generation !== quoteGeneration || signal.aborted) return
       if (data.balance_paid_cents !== amountCents.value) throw new Error(t('余额结算暂不可用', 'Pagamento com saldo indisponível'))
