@@ -457,12 +457,12 @@ function details(event) {
   position: relative;
   isolation: isolate;
 }
-.platform-entry-home .platform-entry-actions :is(.platform-visit, .platform-details),
-.platform-entry-home .platform-entry-actions :is(.platform-visit, .platform-details):hover {
+.platform-entry-home .platform-entry-actions :is(.platform-visit, .platform-details, .platform-cashback),
+.platform-entry-home .platform-entry-actions :is(.platform-visit, .platform-details, .platform-cashback):hover {
   border: 0;
   background: transparent;
 }
-.platform-entry-home .platform-entry-actions :is(.platform-visit, .platform-details)::before {
+.platform-entry-home .platform-entry-actions :is(.platform-visit, .platform-details, .platform-cashback)::before {
   content: '';
   position: absolute;
   inset: 5px 0;
@@ -472,6 +472,8 @@ function details(event) {
 }
 .platform-entry-home .platform-entry-actions .platform-visit::before { border-color: #ffaf43c4; background: linear-gradient(#ffbd49de, #f97813d9); }
 .platform-entry-home .platform-entry-actions a.platform-visit:hover::before { background: linear-gradient(#ffd178eb, #ff981fe0); }
+.platform-entry-home .platform-entry-actions .platform-cashback::before { border-color: transparent; background: var(--primary); }
+.platform-entry-home .platform-entry-actions .platform-cashback:hover::before { background: var(--primary-hover); }
 .platform-entry-home .platform-entry-actions .platform-details::before { border-color: #b8b0a6ba; background: rgb(16 16 19 / 68%); }
 .platform-entry-home .platform-entry-actions .platform-details:hover::before { border-color: #ffca7d; }
 .platform-action-icon {
