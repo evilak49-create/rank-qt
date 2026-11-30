@@ -29,6 +29,9 @@ const languages = [
 const localeSheet = ref(null)
 const currentLanguage = computed(() => languages.find(item => item.id === props.language))
 const slide = ref(0)
+const requestedDirection = ref('forward')
+const slideDirection = ref('forward')
+const transitioning = ref(false)
 const bannerSwipeActive = ref(false)
 const pageVisible = ref(false)
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -37,20 +40,17 @@ const brokenBanners = ref(new Set())
 const loadedBanners = ref(new Set())
 const displayedBanner = ref(null)
 const banners = computed(() => blocks.banners.data.filter(item => imageUrl(item.image_url)).slice(0, 5))
-const banner = computed(() => banners.value[slide.value])
-const bannerSource = computed(() => imageUrl(banner.value?.image_url))
-const pendingBanner = computed(() => {
-  const source = bannerSource.value
-  return source && !loadedBanners.value.has(source) && !brokenBanners.value.has(source) ? source : ''
-})
-const managedBanner = computed(() => Boolean(displayedBanner.value?.source))
+const bannerSources = computed(() => banners.value.map(item => imageUrl(item.image_url)))
+const preloadSources = computed(() => [...new Set(bannerSources.value)])
+const showFallback = computed(() => blocks.banners.state !== 'loading' && !displayedBanner.value
+  && bannerSources.value.every(source => brokenBanners.value.has(source)))
 watchEffect(() => {
-  if (pendingBanner.value) return
-  const source = bannerSource.value
-  displayedBanner.value = banner.value && {
-    item: banner.value,
-    source: loadedBanners.value.has(source) ? source : '',
-  }
+  const index = slide.value
+  const source = bannerSources.value[index]
+  if (transitioning.value || displayedBanner.value?.index === index || !loadedBanners.value.has(source)) return
+  slideDirection.value = requestedDirection.value
+  transitioning.value = motionAllowed.value && displayedBanner.value?.source !== source
+  displayedBanner.value = { item: banners.value[index], source, index }
 })
 const selection = computed(() => props.member && props.route.query.get('tab') === 'favorites' ? 'favorites' : 'featured')
 const selectedBlock = computed(() => blocks[selection.value])
@@ -71,9 +71,10 @@ onUnmounted(() => {
   reduceMotion.removeEventListener('change', updateBannerPlayback)
 })
 
-watch([() => banners.value.length, slide, pageVisible, motionAllowed, bannerSwipeActive],
-  ([count, , visible, motion, swiping], _previous, onCleanup) => {
-    if (count < 2 || !visible || !motion || swiping) return
+watch([displayedBanner, slide, transitioning, pageVisible, motionAllowed, bannerSwipeActive],
+  ([displayed, requested, moving, visible, motion, swiping], _previous, onCleanup) => {
+    if (displayed?.index !== requested || moving || !visible || !motion || swiping
+      || bannerSources.value.filter(source => !brokenBanners.value.has(source)).length < 2) return
     const timer = window.setTimeout(() => changeSlide(1), 5000)
     onCleanup(() => window.clearTimeout(timer))
   },
@@ -86,7 +87,26 @@ function selectLanguage(id) {
 
 function changeSlide(step) {
   const count = banners.value.length
-  if (count > 1) slide.value = (slide.value + step + count) % count
+  for (let offset = 1; offset < count; offset++) {
+    const index = (slide.value + step * offset + count) % count
+    if (brokenBanners.value.has(bannerSources.value[index])) continue
+    selectSlide(index, step)
+    return
+  }
+}
+
+function selectSlide(index, step = index > slide.value ? 1 : -1) {
+  if (index === slide.value) return
+  requestedDirection.value = step > 0 ? 'forward' : 'backward'
+  slide.value = index
+}
+
+function markBannerBroken(source) {
+  brokenBanners.value.add(source)
+  if (bannerSources.value[slide.value] === source) {
+    slide.value = displayedBanner.value?.index
+      ?? bannerSources.value.findIndex(url => !brokenBanners.value.has(url))
+  }
 }
 
 function startSwipe(event) {
@@ -155,27 +175,25 @@ function copyTextForError() { return props.copy.error }
 
   <main class="wrap">
     <h1 class="visually-hidden">{{ copy.title }}</h1>
-    <section class="hero" :class="{ 'managed-banner': managedBanner }" :aria-label="copy.slides"
+    <section class="hero" :class="{ 'managed-banner': displayedBanner, 'banner-loading': !displayedBanner && !showFallback }" :aria-label="copy.slides"
              @touchstart.passive="startSwipe" @touchend.passive="endSwipe" @touchcancel.passive="cancelSwipe">
       <button class="hero-area" @click="go(displayedBanner?.item.target || '/platforms')" :aria-label="displayedBanner?.item.name || copy.browse">
-        <img v-if="!managedBanner" class="hero-art hero-default" :src="heroArt" alt="">
-        <img v-if="pendingBanner" :key="pendingBanner" :src="pendingBanner" alt="" hidden
-             @load="loadedBanners.add($event.currentTarget.src)" @error="brokenBanners.add($event.currentTarget.src)">
-        <Transition name="banner-fade">
-          <img v-if="managedBanner" :key="displayedBanner.source" class="hero-art hero-managed" :src="displayedBanner.source" alt="">
+        <img v-if="showFallback" class="hero-art hero-default" :src="heroArt" alt="">
+        <img v-for="source in preloadSources" :key="source" :src="source" alt="" hidden
+             @load="loadedBanners.add(source)" @error="markBannerBroken(source)">
+        <Transition :name="'banner-' + slideDirection" @after-enter="transitioning = false">
+          <img v-if="displayedBanner" :key="displayedBanner.source" class="hero-art hero-managed" :src="displayedBanner.source" alt="">
         </Transition>
-        <span v-if="!managedBanner" class="hero-content">
-          <strong v-if="displayedBanner">{{ displayedBanner.item.name }}</strong>
-          <template v-else>
-            <strong>{{ copy.heroLead }} <em>{{ copy.heroAccent }}</em></strong>
-            <small>{{ copy.subtitle }}</small>
-          </template>
+        <span v-if="showFallback" class="hero-content">
+          <strong>{{ copy.heroLead }} <em>{{ copy.heroAccent }}</em></strong>
+          <small>{{ copy.subtitle }}</small>
         </span>
       </button>
-      <div v-if="banners.length > 1" class="carousel" :aria-label="copy.slides">
+      <div v-if="displayedBanner && banners.length > 1" class="carousel" :aria-label="copy.slides">
         <button :aria-label="copy.previous" @click="changeSlide(-1)">‹</button>
         <button v-for="(item, index) in banners" :key="item.id" :aria-label="item.name"
-                :aria-pressed="slide === index" @click="slide = index"></button>
+                :aria-pressed="displayedBanner.index === index" :disabled="brokenBanners.has(bannerSources[index])"
+                @click="selectSlide(index)"></button>
         <button :aria-label="copy.next" @click="changeSlide(1)">›</button>
       </div>
     </section>
