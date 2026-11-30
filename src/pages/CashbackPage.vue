@@ -232,8 +232,6 @@ watchNotice(error, () => t('现金返利提醒', 'Aviso de cashback'), 'error')
         </header>
         <p class="muted">{{ t('数据更新时间', 'Dados atualizados em') }} <time :datetime="detail.observed_at">{{ formattedDate(detail.observed_at) }}</time></p>
         <dl class="summary-list">
-          <div><dt>{{ t('当前充值总额') }}</dt><dd>{{ money(detail.observed_deposit_cents) }}</dd></div>
-          <div><dt>{{ t('当前投注额') }}</dt><dd>{{ money(detail.observed_valid_bet_cents) }}</dd></div>
           <div><dt>{{ t('本期待结算存款', 'Depósitos a liquidar') }}</dt><dd>{{ money(detail.deposit_cents) }}</dd></div>
           <div><dt>{{ t('本期有效投注额') }}</dt><dd>{{ money(detail.valid_bet_cents) }}</dd></div>
         </dl>
