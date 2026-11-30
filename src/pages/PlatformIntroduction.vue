@@ -22,10 +22,18 @@ function formatAmount(amount) {
   return amount == null || amount === '' ? '' : formatBrl(Math.round(Number(amount) * 100))
 }
 
+function formatWithdrawalTime(value) {
+  const time = String(value ?? '').trim()
+  // Older platform settings can contain a complete description instead of a number.
+  return /^\d+(?:[.,]\d+)?(?:\s*[-–—~～]\s*\d+(?:[.,]\d+)?)?$/.test(time)
+    ? time + t(' 分钟', ' min')
+    : time
+}
+
 const information = computed(() => [
   ['最低存款', 'Depósito mínimo', formatAmount(props.platform.minimum_deposit_brl)],
   ['最低取款', 'Saque mínimo', formatAmount(props.platform.minimum_withdrawal_brl)],
-  ['提现速度', 'Prazo de saque', props.platform.withdrawal_time?.trim()],
+  ['提现速度', 'Prazo de saque', formatWithdrawalTime(props.platform.withdrawal_time)],
   ['保障状态', 'Status da proteção', t('保障中', 'Proteção ativa')],
   ['担保金额', 'Valor da garantia', formatAmount(props.platform.guarantee_amount_brl)],
   ['最高返利', 'Cashback máximo', props.maxRebate],
