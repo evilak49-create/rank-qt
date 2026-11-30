@@ -40,7 +40,7 @@
   font-weight: 700;
 }
 .quiet:hover:not(:disabled) { background: var(--surface-highlight); }
-.field { display: grid; align-content: start; gap: 5px; min-width: 0; font-size: 13px; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 5px; min-width: 0; font-size: 13px; }
 .screen :is(select,textarea), .field :is(select,textarea) { font: inherit; width: 100%; min-width: 0; border: 1px solid var(--control-line); border-radius: 8px; background: var(--surface-recessed); color: inherit; min-height: 44px; padding: 8px 11px; font-size: 16px; }
 .screen textarea { resize: vertical; }
 .screen :is(input,textarea)::placeholder { color: var(--text-subtle); }

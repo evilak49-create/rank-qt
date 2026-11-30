@@ -194,10 +194,6 @@ function clearDates() {
   gap: 4px;
 }
 
-.record-date-filter__grid input {
-  padding-inline: 8px;
-}
-
 .record-date-filter__actions {
   justify-content: flex-end;
 }
