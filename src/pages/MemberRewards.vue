@@ -2,7 +2,7 @@
 import EmptyState from '../EmptyState.vue'
 import { createRequestId } from '../requestId.js'
 import { useLocale } from '../locale.js'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '../api'
 import { icons } from '../icons'
 import { currentRoute, go, resume, safePath } from '../navigation'
@@ -42,7 +42,8 @@ const claimKind = ref('')
 const unsealing = ref(false)
 const revealedReward = ref(null)
 const flyingReward = ref(null)
-const freeClaimButton = ref(null)
+const freeClaimDialog = ref(null)
+const dismissedFreeClaim = ref(null)
 const nextClaimButton = ref(null)
 const claimHeading = ref(null)
 const balanceAmount = ref(null)
@@ -72,7 +73,26 @@ const claimStack = computed(() => {
   const behind = Math.max(0, free + invites - (revealedReward.value === null ? 1 : 0))
   return { free, invites, available, behind, kind: free ? 'daily' : 'invite' }
 })
-const dailyFloating = computed(() => claimStack.value?.free && claimStack.value.available && !working.value)
+const freeClaimDate = computed(() => packets.value?.claims?.daily?.business_date ?? null)
+const showFreeClaim = computed(() => isHome && claimStack.value?.free && claimStack.value.available
+  && !working.value && dismissedFreeClaim.value !== freeClaimDate.value)
+
+watch(showFreeClaim, visible => {
+  const dialog = freeClaimDialog.value
+  if (visible && dialog && !dialog.open) dialog.showModal()
+  else if (!visible && dialog?.open) dialog.close()
+}, { flush: 'post' })
+
+function dismissFreeClaim() {
+  dismissedFreeClaim.value = freeClaimDate.value
+  freeClaimDialog.value?.close()
+}
+
+function openFloatingFreeClaim() {
+  dismissFreeClaim()
+  claimHeading.value?.scrollIntoView({ block: 'center' })
+  openClaim('daily', true)
+}
 const inviteLink = computed(() => {
   const relative = packets.value?.invite_url
   if (typeof relative !== 'string') return ''
@@ -277,10 +297,10 @@ function playBalance(target, signal) {
   })
 }
 
-async function openClaim(kind) {
+async function openClaim(kind, fromOverlay = false) {
   if (working.value || !claimStack.value?.available) return
   if (!(kind === 'daily' ? claimStack.value.free : claimStack.value.invites)) return
-  const restoreFocus = kind === 'daily' && document.activeElement === freeClaimButton.value
+  const restoreFocus = kind === 'daily' && (fromOverlay || document.activeElement === nextClaimButton.value)
   const { signal } = claimPlayback
   claimsRefresh?.abort()
   error.value = ''
@@ -337,7 +357,7 @@ async function openClaim(kind) {
       if (restoreFocus) {
         await nextTick()
         if (document.activeElement === document.body) {
-          const next = freeClaimButton.value ?? (nextClaimButton.value?.disabled ? claimHeading.value : nextClaimButton.value)
+          const next = nextClaimButton.value?.disabled ? claimHeading.value : nextClaimButton.value
           next?.focus({ preventScroll: true })
         }
       }
@@ -467,6 +487,18 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 </script>
 
 <template>
+  <Teleport v-if="isHome" to="body">
+    <dialog ref="freeClaimDialog" class="free-claim-dialog"
+            :aria-label="t('免费红包', 'Bônus diário gratuito')" @cancel.prevent="dismissFreeClaim">
+      <div class="free-claim-stage">
+        <button class="free-claim-close" type="button" :aria-label="t('关闭', 'Fechar')" @click="dismissFreeClaim">×</button>
+        <button type="button" class="free-claim-action" autofocus @click="openFloatingFreeClaim">
+          <img :src="claimSealed" alt="">
+          <span>{{ t('拆免费红包', 'Abrir bônus diário') }}</span>
+        </button>
+      </div>
+    </dialog>
+  </Teleport>
   <div class="member-page" :class="{ 'reward-page': isHome }" :aria-busy="loading">
     <template v-if="isHome">
       <section v-if="packets && !round" class="reward-opening" :data-phase="reveal ? 'reveal' : working ? 'waiting' : 'idle'">
@@ -507,15 +539,11 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
           </div>
           <section v-if="claimStack" class="reward-claim" :aria-label="t('待拆红包', 'Bônus para abrir')">
             <h3 ref="claimHeading" tabindex="-1">{{ t('待拆红包', 'Bônus para abrir') }}</h3>
-            <div class="reward-claim-scene" :class="{ 'claim-scene-floating': dailyFloating }" :data-phase="unsealing ? 'opening' : revealedReward !== null ? 'opened' : claimStack.available ? 'sealed' : 'empty'">
+            <div class="reward-claim-scene" :data-phase="unsealing ? 'opening' : revealedReward !== null ? 'opened' : claimStack.available ? 'sealed' : 'empty'">
               <img v-if="claimStack.behind >= 3" :src="claimSealed" class="claim-behind far" alt="">
               <img v-if="claimStack.behind >= 2" :src="claimSealed" class="claim-behind right" alt="">
               <img v-if="claimStack.behind >= 1" :src="claimSealed" class="claim-behind left" alt="">
-              <button v-if="dailyFloating" ref="freeClaimButton" type="button" class="claim-float" @click="openClaim('daily')">
-                <img :src="claimSealed" alt="">
-                <span>{{ t('拆免费红包', 'Abrir bônus diário') }}</span>
-              </button>
-              <img v-else :src="revealedReward !== null ? claimOpened : claimSealed" class="claim-front" alt="">
+              <img :src="revealedReward !== null ? claimOpened : claimSealed" class="claim-front" alt="">
             </div>
             <p v-if="revealedReward !== null" ref="flyingReward" class="claim-reward" role="status">+{{ money(revealedReward).replace(/\s+/g, '') }}</p>
             <p class="claim-count">{{ t('可拆次数', 'Aberturas disponíveis') }} <strong>{{ claimStack.available }}</strong></p>
@@ -527,7 +555,7 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
             <p v-if="!claimStack.available && claimStack.invites > 0 && !working" class="claim-state">
               {{ t('待拆邀请红包留到下一轮', 'Os bônus de convite não abertos ficam para a próxima rodada') }}
             </p>
-            <button v-if="!dailyFloating" ref="nextClaimButton" type="button" class="claim-button" :disabled="working || !claimStack.available" @click="openClaim(claimStack.kind)">
+            <button ref="nextClaimButton" type="button" class="claim-button" :disabled="working || !claimStack.available" @click="openClaim(claimStack.kind)">
               {{ claimKind ? (revealedReward !== null ? t('红包已拆开', 'Bônus aberto') : t('正在拆开…', 'Abrindo…'))
                 : !claimStack.available ? t('暂无可拆红包', 'Nenhum bônus para abrir')
                   : claimStack.kind === 'daily' ? t('拆免费红包', 'Abrir bônus diário') : t('拆邀请红包', 'Abrir bônus de convite') }}
@@ -663,20 +691,77 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 .reward-claim h3 { margin:0; font-size:16px; }
 .reward-claim-scene { position:relative; width:min(100%, 238px); height:191px; margin:7px auto 2px; }
 .reward-claim-scene > img { position:absolute; width:114px; height:182px; inset:6px auto auto calc(50% - 57px); object-fit:contain; filter:drop-shadow(0 5px 7px #08232b9c); }
-.claim-scene-floating { width:min(100%, 340px); }
-.claim-float { position:absolute; z-index:2; inset:13px auto auto calc(50% - 66px); display:grid; justify-items:center; gap:5px; width:132px; padding:0; border-radius:12px; touch-action:manipulation; }
-.claim-float img { width:92px; height:141px; object-fit:contain; filter:drop-shadow(0 0 15px #ffd07070); }
-.claim-float span { padding:5px 10px; border-radius:999px; background:#ffdc98; color:#711f29; font-size:12px; line-height:1.3; font-weight:800; }
-@media (prefers-reduced-motion: no-preference) {
-  .claim-float { animation:member-claim-drift 4.6s ease-in-out; }
-  .claim-float:is(:hover, :focus-visible, :active) { animation-play-state:paused; }
+.free-claim-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(ellipse at 50% 42%, #17636d 0%, #0a414a 48%, #062832 100%);
+  color: #fff2dc;
+  overscroll-behavior: contain;
 }
-@keyframes member-claim-drift {
-  0% { transform:translate(-42px, 7px) rotate(-6deg); }
-  29% { transform:translate(15px, -8px) rotate(4deg); }
-  58% { transform:translate(46px, 6px) rotate(7deg); }
-  82% { transform:translate(7px, 13px) rotate(-2deg); }
-  100% { transform:translate(0, 0) rotate(0); }
+.free-claim-dialog::backdrop { background: #062832; }
+.free-claim-stage {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: calc(58px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+}
+.free-claim-close {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  border: 1px solid #d4edeb55;
+  border-radius: 50%;
+  background: #052c346b;
+  color: #fff2dc;
+  font-size: 25px;
+  line-height: 1;
+}
+.free-claim-action {
+  display: grid;
+  justify-items: center;
+  gap: clamp(10px, 3vh, 24px);
+  max-width: 100%;
+  padding: 0 8px;
+  border-radius: 12px;
+  touch-action: manipulation;
+}
+.free-claim-action img {
+  width: clamp(126px, 44vw, 216px);
+  max-height: 48vh;
+  max-height: 48dvh;
+  object-fit: contain;
+  filter: drop-shadow(0 0 24px #ffd07085);
+}
+.free-claim-action span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 7px 17px;
+  border-radius: 999px;
+  background: #ffdc98;
+  color: #711f29;
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 800;
+  text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .free-claim-action img { animation: free-claim-float 3.8s ease-in-out infinite; }
+  .free-claim-action:is(:hover, :active) img { animation-play-state: paused; }
+}
+@keyframes free-claim-float {
+  0%, 100% { transform: translateY(2px) rotate(-2deg); }
+  50% { transform: translateY(-10px) rotate(2deg); }
 }
 .claim-front { z-index:1; }
 .claim-behind.far { transform:translate(-43px,-9px) rotate(-22deg) scale(.90); }
