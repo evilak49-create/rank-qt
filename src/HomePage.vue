@@ -31,6 +31,9 @@ const currentLanguage = computed(() => languages.find(item => item.id === props.
 const slide = ref(0)
 const requestedDirection = ref('forward')
 const slideDirection = ref('forward')
+const dragOffset = ref(0)
+const requestedOffset = ref(0)
+const transitionOffset = ref(0)
 const transitioning = ref(false)
 const bannerSwipeActive = ref(false)
 const pageVisible = ref(false)
@@ -42,6 +45,12 @@ const displayedBanner = ref(null)
 const banners = computed(() => blocks.banners.data.filter(item => imageUrl(item.image_url)).slice(0, 5))
 const bannerSources = computed(() => banners.value.map(item => imageUrl(item.image_url)))
 const preloadSources = computed(() => [...new Set(bannerSources.value)])
+const dragNeighbor = computed(() => {
+  if (!dragOffset.value || !displayedBanner.value) return null
+  const step = dragOffset.value < 0 ? 1 : -1
+  const index = availableBannerIndex(step, displayedBanner.value.index)
+  return index === null ? null : { source: bannerSources.value[index], step }
+})
 const showFallback = computed(() => blocks.banners.state !== 'loading' && !displayedBanner.value
   && bannerSources.value.every(source => brokenBanners.value.has(source)))
 watchEffect(() => {
@@ -49,6 +58,7 @@ watchEffect(() => {
   const source = bannerSources.value[index]
   if (transitioning.value || displayedBanner.value?.index === index || !loadedBanners.value.has(source)) return
   slideDirection.value = requestedDirection.value
+  transitionOffset.value = requestedOffset.value
   transitioning.value = motionAllowed.value && displayedBanner.value?.source !== source
   displayedBanner.value = { item: banners.value[index], source, index }
 })
@@ -75,7 +85,7 @@ watch([displayedBanner, slide, transitioning, pageVisible, motionAllowed, banner
   ([displayed, requested, moving, visible, motion, swiping], _previous, onCleanup) => {
     if (displayed?.index !== requested || moving || !visible || !motion || swiping
       || bannerSources.value.filter(source => !brokenBanners.value.has(source)).length < 2) return
-    const timer = window.setTimeout(() => changeSlide(1), 5000)
+    const timer = window.setTimeout(() => changeSlide(1), 2500)
     onCleanup(() => window.clearTimeout(timer))
   },
 )
@@ -85,19 +95,24 @@ function selectLanguage(id) {
   localeSheet.value.close()
 }
 
-function changeSlide(step) {
+function availableBannerIndex(step, start = slide.value) {
   const count = banners.value.length
   for (let offset = 1; offset < count; offset++) {
-    const index = (slide.value + step * offset + count) % count
-    if (brokenBanners.value.has(bannerSources.value[index])) continue
-    selectSlide(index, step)
-    return
+    const index = (start + step * offset + count) % count
+    if (!brokenBanners.value.has(bannerSources.value[index])) return index
   }
+  return null
 }
 
-function selectSlide(index, step = index > slide.value ? 1 : -1) {
+function changeSlide(step, offset = 0) {
+  const index = availableBannerIndex(step)
+  if (index !== null) selectSlide(index, step, offset)
+}
+
+function selectSlide(index, step = index > slide.value ? 1 : -1, offset = 0) {
   if (index === slide.value) return
   requestedDirection.value = step > 0 ? 'forward' : 'backward'
+  requestedOffset.value = offset
   slide.value = index
 }
 
@@ -110,12 +125,28 @@ function markBannerBroken(source) {
 }
 
 function startSwipe(event) {
+  if (event.touches.length !== 1 || !displayedBanner.value || transitioning.value || displayedBanner.value.index !== slide.value) return
   touchStart = event.touches[0]
-  bannerSwipeActive.value = Boolean(touchStart)
+  bannerSwipeActive.value = true
+}
+
+function trackSwipe(event) {
+  if (!touchStart || event.touches.length !== 1 || !motionAllowed.value) return
+  const { clientX, clientY } = event.touches[0]
+  const delta = clientX - touchStart.clientX
+  if (Math.abs(delta) <= Math.abs(clientY - touchStart.clientY)) return
+  const next = availableBannerIndex(delta < 0 ? 1 : -1)
+  if (next === null || !loadedBanners.value.has(bannerSources.value[next])) {
+    dragOffset.value = 0
+    return
+  }
+  const width = event.currentTarget.clientWidth
+  dragOffset.value = Math.max(-width, Math.min(width, delta))
 }
 
 function cancelSwipe() {
   touchStart = null
+  dragOffset.value = 0
   bannerSwipeActive.value = false
 }
 
@@ -123,7 +154,10 @@ function endSwipe(event) {
   if (touchStart && event.changedTouches.length) {
     const { clientX, clientY } = event.changedTouches[0]
     const delta = clientX - touchStart.clientX
-    if (Math.abs(delta) > 45 && Math.abs(delta) > Math.abs(clientY - touchStart.clientY)) changeSlide(delta > 0 ? -1 : 1)
+    if (Math.abs(delta) > Math.abs(clientY - touchStart.clientY)) {
+      if (Math.abs(delta) > 8 && event.cancelable) event.preventDefault()
+      if (Math.abs(delta) > 35) changeSlide(delta < 0 ? 1 : -1, dragOffset.value)
+    }
   }
   cancelSwipe()
 }
@@ -175,12 +209,15 @@ function copyTextForError() { return props.copy.error }
 
   <main class="wrap">
     <h1 class="visually-hidden">{{ copy.title }}</h1>
-    <section class="hero" :class="{ 'managed-banner': displayedBanner, 'banner-loading': !displayedBanner && !showFallback }" :aria-label="copy.slides"
-             @touchstart.passive="startSwipe" @touchend.passive="endSwipe" @touchcancel.passive="cancelSwipe">
-      <button class="hero-area" @click="go(displayedBanner?.item.target || '/platforms')" :aria-label="displayedBanner?.item.name || copy.browse">
+    <section class="hero" :class="{ 'managed-banner': displayedBanner, 'banner-loading': !displayedBanner && !showFallback }" :aria-label="copy.slides">
+      <button class="hero-area" :style="{ '--banner-drag': dragOffset + 'px', '--banner-start': transitionOffset + 'px' }"
+              @touchstart.passive="startSwipe" @touchmove.passive="trackSwipe" @touchend="endSwipe" @touchcancel.passive="cancelSwipe"
+              @click="go(displayedBanner?.item.target || '/platforms')" :aria-label="displayedBanner?.item.name || copy.browse">
         <img v-if="showFallback" class="hero-art hero-default" :src="heroArt" alt="">
         <img v-for="source in preloadSources" :key="source" :src="source" alt="" hidden
              @load="loadedBanners.add(source)" @error="markBannerBroken(source)">
+        <img v-if="dragNeighbor" class="hero-art hero-managed banner-drag-neighbor" :src="dragNeighbor.source"
+             :style="{ '--banner-neighbor': dragNeighbor.step * 100 + '%' }" alt="">
         <Transition :name="'banner-' + slideDirection" @after-enter="transitioning = false">
           <img v-if="displayedBanner" :key="displayedBanner.source" class="hero-art hero-managed" :src="displayedBanner.source" alt="">
         </Transition>

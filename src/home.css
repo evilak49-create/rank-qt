@@ -37,11 +37,17 @@
 }
 .home-gold .hero-default { object-fit: cover; object-position: right center; }
 .home-gold .banner-loading .hero-area { background: linear-gradient(105deg, #151214, #25201b); }
+.home-gold .hero-area { touch-action: pan-y; }
+.home-gold .hero-managed { transform: translateX(var(--banner-drag)); }
+.home-gold .banner-drag-neighbor { transform: translateX(calc(var(--banner-neighbor) + var(--banner-drag))); }
 .home-gold :is(.banner-forward-enter-active, .banner-forward-leave-active, .banner-backward-enter-active, .banner-backward-leave-active) {
-  transition: transform 620ms cubic-bezier(.4, 0, .2, 1);
+  transition: transform 300ms ease;
 }
-.home-gold :is(.banner-forward-enter-from, .banner-backward-leave-to) { transform: translateX(100%); }
-.home-gold :is(.banner-backward-enter-from, .banner-forward-leave-to) { transform: translateX(-100%); }
+.home-gold .banner-forward-enter-from { transform: translateX(calc(100% + var(--banner-start))); }
+.home-gold .banner-backward-enter-from { transform: translateX(calc(-100% + var(--banner-start))); }
+.home-gold :is(.banner-forward-leave-from, .banner-backward-leave-from) { transform: translateX(var(--banner-start)); }
+.home-gold .banner-backward-leave-to { transform: translateX(100%); }
+.home-gold .banner-forward-leave-to { transform: translateX(-100%); }
 @media (prefers-reduced-motion: reduce) {
   .home-gold .hero-managed { transform: none; transition: none; }
 }
