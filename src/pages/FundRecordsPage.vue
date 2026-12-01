@@ -31,7 +31,7 @@ const labels = {
   platform_refund: ['平台兑换退款', 'Estorno de resgate na plataforma'],
 }
 
-const filterOptions = ['', ...Object.keys(labels)]
+const filterOptions = ['', ...Object.keys(labels).filter(value => value !== 'rescue_fund')]
 
 function filterLabel(value) {
   return value ? sourceLabel(value) : t('全部类型', 'Todos os tipos')
