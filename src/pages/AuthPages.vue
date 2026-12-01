@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '../api'
 import { showNotice, watchNotice } from '../feedback'
 import { go, safePath } from '../navigation'
+import { assignInitialAvatar } from './memberAvatars.js'
 import TurnstileChallenge from './TurnstileChallenge.vue'
 
 const { t } = useLocale()
@@ -164,7 +165,8 @@ async function submit() {
     if (registering.value) {
       const invitation = props.route.query.get('invite_code') || new URLSearchParams(location.search).get('invite_code')
       if (/^[a-f\d]{32}$/i.test(invitation ?? '')) body.invite_code = invitation
-      await api('/auth/register', { body })
+      const account = await api('/auth/register', { body })
+      assignInitialAvatar(account?.id)
       created.value = true
       try {
         emit('signed-in', await api('/auth/login', { body: credentials }), destination.value)

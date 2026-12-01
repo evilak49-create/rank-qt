@@ -6,6 +6,23 @@ export const memberAvatars = Object.entries(avatars).sort().map(([path, url]) =>
   url,
 }))
 
+export function memberAvatarKey(accountId) {
+  return accountId == null ? '' : 'cash-club:avatar:' + accountId
+}
+
+export function assignInitialAvatar(accountId) {
+  const key = memberAvatarKey(accountId)
+  if (!key || !memberAvatars.length) return
+  try {
+    const existing = localStorage.getItem(key)
+    if (memberAvatars.some(avatar => avatar.id === existing)) return
+    const avatar = memberAvatars[Math.floor(Math.random() * memberAvatars.length)]
+    localStorage.setItem(key, avatar.id)
+  } catch {
+    // Avatars are optional if browser storage is unavailable.
+  }
+}
+
 export function avatarForReview(reviewId) {
   let hash = 0
   for (const character of String(reviewId)) {

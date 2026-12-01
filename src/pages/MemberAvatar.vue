@@ -2,12 +2,12 @@
 import { useLocale } from '../locale.js'
 import { computed, ref, watch } from 'vue'
 import { showNotice } from '../feedback'
-import { memberAvatars as options } from './memberAvatars.js'
+import { memberAvatarKey, memberAvatars as options } from './memberAvatars.js'
 
 const { t } = useLocale()
 
 const props = defineProps({ accountId: [Number, String] })
-const storageKey = computed(() => props.accountId == null ? '' : 'cash-club:avatar:' + props.accountId)
+const storageKey = computed(() => memberAvatarKey(props.accountId))
 const current = ref(null)
 const selected = ref(null)
 const picker = ref(null)
