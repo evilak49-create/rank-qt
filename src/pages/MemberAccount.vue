@@ -16,7 +16,7 @@ defineProps({ route: Object, member: Object })
 const emit = defineEmits(['logout'])
 const copyIcon = 'M8 8h12v12H8zM16 8V4H4v12h4'
 
-async function copyAccountValue(value) {
+async function copyPhone(value) {
   if (value == null || value === '') return
   try {
     await navigator.clipboard.writeText(String(value))
@@ -63,20 +63,11 @@ onUnmounted(() => checkinRequest.abort())
       <div class="member-account-head">
         <MemberAvatar :account-id="member?.id" />
         <div class="account-identity">
-          <div class="account-identity-row">
-            <strong>{{ member?.phone || '—' }}</strong>
-            <button v-if="member?.phone" type="button" class="account-copy"
-                    :aria-label="t('复制手机号', 'Copiar número de celular')" @click="copyAccountValue(member.phone)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="copyIcon"/></svg>
-            </button>
-          </div>
-          <div class="account-identity-row account-id">
-            <span>{{ t('ID：', 'ID: ') }}{{ member?.id ?? '—' }}</span>
-            <button v-if="member?.id != null" type="button" class="account-copy"
-                    :aria-label="t('复制会员 ID', 'Copiar ID do membro')" @click="copyAccountValue(member.id)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="copyIcon"/></svg>
-            </button>
-          </div>
+          <strong>{{ t('用户账户：', 'Conta: ') }}{{ member?.phone || '—' }}</strong>
+          <button v-if="member?.phone" type="button" class="account-copy"
+                  :aria-label="t('复制手机号', 'Copiar número de celular')" @click="copyPhone(member.phone)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="copyIcon"/></svg>
+          </button>
         </div>
       </div>
       <div class="profile-balance-grid">
@@ -118,17 +109,15 @@ onUnmounted(() => checkinRequest.abort())
 </template>
 
 <style scoped>
-.account-identity { min-width: 0; }
-.account-identity-row {
+.account-identity {
+  min-width: 0;
   display: flex;
   align-items: center;
-  min-height: 32px;
   line-height: 1.3;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
   user-select: text;
 }
-.account-id { color: var(--muted); font-size: 12px; }
 .account-copy {
   display: grid;
   flex: 0 0 40px;
