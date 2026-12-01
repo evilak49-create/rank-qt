@@ -14,6 +14,18 @@ const { t } = useLocale()
 
 defineProps({ route: Object, member: Object })
 const emit = defineEmits(['logout'])
+const copyIcon = 'M8 8h12v12H8zM16 8V4H4v12h4'
+
+async function copyAccountValue(value) {
+  if (value == null || value === '') return
+  try {
+    await navigator.clipboard.writeText(String(value))
+    showNotice(t('复制成功', 'Copiado'), t('已复制到剪贴板。', 'Copiado para a área de transferência.'), 'success')
+  } catch {
+    showNotice(t('复制失败', 'Falha ao copiar'), t('无法复制，请手动复制。', 'Não foi possível copiar. Copie manualmente.'), 'error')
+  }
+}
+
 async function paymentSettings() {
   if (await managePaymentPassword()) {
     showNotice(t('支付密码已保存', 'Senha de pagamento salva'), '', 'success')
@@ -50,7 +62,22 @@ onUnmounted(() => checkinRequest.abort())
     <section class="profile-balance">
       <div class="member-account-head">
         <MemberAvatar :account-id="member?.id" />
-        <strong>{{ member?.phone || '—' }}</strong>
+        <div class="account-identity">
+          <div class="account-identity-row">
+            <strong>{{ member?.phone || '—' }}</strong>
+            <button v-if="member?.phone" type="button" class="account-copy"
+                    :aria-label="t('复制手机号', 'Copiar número de celular')" @click="copyAccountValue(member.phone)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="copyIcon"/></svg>
+            </button>
+          </div>
+          <div class="account-identity-row account-id">
+            <span>{{ t('ID：', 'ID: ') }}{{ member?.id ?? '—' }}</span>
+            <button v-if="member?.id != null" type="button" class="account-copy"
+                    :aria-label="t('复制会员 ID', 'Copiar ID do membro')" @click="copyAccountValue(member.id)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="copyIcon"/></svg>
+            </button>
+          </div>
+        </div>
       </div>
       <div class="profile-balance-grid">
         <section class="profile-asset profile-cash-balance">
@@ -89,3 +116,34 @@ onUnmounted(() => checkinRequest.abort())
     <button class="profile-logout quiet" @click="emit('logout')">{{ t('退出登录') }}</button>
   </div>
 </template>
+
+<style scoped>
+.account-identity { min-width: 0; }
+.account-identity-row {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+.account-id { color: var(--muted); font-size: 12px; }
+.account-copy {
+  display: grid;
+  flex: 0 0 40px;
+  place-items: center;
+  min-height: 32px;
+  border-radius: 8px;
+  color: var(--highlight);
+}
+.account-copy:hover, .account-copy:focus-visible { background: var(--surface-highlight); }
+.account-copy svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+</style>
