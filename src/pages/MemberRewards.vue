@@ -46,6 +46,8 @@ const flyingReward = ref(null)
 const freeClaimDialog = ref(null)
 const dismissedFreeClaim = ref(null)
 const nextClaimButton = ref(null)
+const inviteCard = ref(null)
+const inviteButton = ref(null)
 const claimHeading = ref(null)
 const balanceAmount = ref(null)
 const animatedBalance = ref(null)
@@ -74,6 +76,11 @@ const claimStack = computed(() => {
   const behind = Math.max(0, free + invites - (revealedReward.value === null ? 1 : 0))
   return { free, invites, available, behind, kind: free ? 'daily' : 'invite' }
 })
+const dailyClaimOpened = computed(() => Boolean(claimStack.value && !claimStack.value.free))
+const inviteHint = computed(() => t(
+  '邀请好友加入并满足活动条件，即可获得额外拆红包机会。',
+  'Convide amigos para se cadastrar. Quando cumprirem as condições da campanha, ganhe mais chances de abrir bônus.',
+))
 const freeClaimDate = computed(() => packets.value?.claims?.daily?.business_date ?? null)
 const showFreeClaim = computed(() => isHome && claimStack.value?.free && claimStack.value.available
   && !working.value && dismissedFreeClaim.value !== freeClaimDate.value)
@@ -357,8 +364,13 @@ async function openClaim(kind, fromOverlay = false) {
       working.value = false
       if (restoreFocus) {
         await nextTick()
+        if (receipt) {
+          inviteCard.value?.scrollIntoView({ block: 'nearest' })
+        }
         if (document.activeElement === document.body) {
-          const next = nextClaimButton.value?.disabled ? claimHeading.value : nextClaimButton.value
+          const next = claimStack.value?.available
+            ? nextClaimButton.value
+            : dailyClaimOpened.value && inviteLink.value ? inviteButton.value : claimHeading.value
           next?.focus({ preventScroll: true })
         }
       }
@@ -490,13 +502,23 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 <template>
   <Teleport v-if="isHome" to="body">
     <dialog ref="freeClaimDialog" class="free-claim-dialog"
-            :aria-label="t('免费红包', 'Bônus diário gratuito')" @cancel.prevent="dismissFreeClaim">
+            :aria-label="t('免费红包', 'Bônus diário gratuito')" aria-describedby="free-claim-invite-hint"
+            @cancel.prevent="dismissFreeClaim">
       <div class="free-claim-stage">
         <button class="free-claim-close" type="button" :aria-label="t('关闭', 'Fechar')" @click="dismissFreeClaim">×</button>
-        <button type="button" class="free-claim-action" autofocus @click="openFloatingFreeClaim">
-          <img :src="claimSealed" alt="">
-          <span>{{ t('拆免费红包', 'Abrir bônus diário') }}</span>
-        </button>
+        <div class="free-claim-content">
+          <button type="button" class="free-claim-action" autofocus @click="openFloatingFreeClaim">
+            <img :src="claimSealed" alt="">
+            <span>{{ t('拆免费红包', 'Abrir bônus diário') }}</span>
+          </button>
+          <div class="free-claim-invite">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.shop"/></svg>
+            <div>
+              <strong>{{ t('邀请好友，多拆红包', 'Convide amigos para abrir mais bônus') }}</strong>
+              <p id="free-claim-invite-hint">{{ inviteHint }}</p>
+            </div>
+          </div>
+        </div>
       </div>
     </dialog>
   </Teleport>
@@ -562,12 +584,24 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
                   : claimStack.kind === 'daily' ? t('拆免费红包', 'Abrir bônus diário') : t('拆邀请红包', 'Abrir bônus de convite') }}
             </button>
           </section>
-          <button class="reward-cta" :disabled="ready ? working : !inviteLink" @click="ready ? go(withdraw) : shareInvite()">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="ready ? icons.cashWallet : 'M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m10-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm5 1v6m-3-3h6'"/></svg>
-            {{ ready ? t('申请提现') : t(pageCopy?.invite_label || '邀请好友') }}
+          <button v-if="ready" type="button" class="reward-cta" :disabled="working" @click="go(withdraw)">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.cashWallet"/></svg>
+            {{ t('申请提现') }}
           </button>
+          <section ref="inviteCard" class="reward-invite" :aria-label="t('邀请奖励', 'Recompensa por convite')">
+            <p v-if="claimStack" class="reward-invite-status" role="status">
+              {{ dailyClaimOpened && claimKind !== 'daily' ? t('今日免费红包已拆开', 'Bônus diário aberto') : '' }}
+            </p>
+            <strong>{{ t('邀请好友，多拆红包', 'Convide amigos para abrir mais bônus') }}</strong>
+            <p>{{ inviteHint }}</p>
+            <button ref="inviteButton" type="button" class="reward-cta" :disabled="!inviteLink" @click="shareInvite">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m10-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm5 1v6m-3-3h6"/>
+              </svg>
+              {{ t(pageCopy?.invite_label || '邀请好友') }}
+            </button>
+          </section>
           <div class="reward-options">
-            <button v-if="ready" :disabled="!inviteLink" @click="shareInvite">{{ t(pageCopy?.invite_label || '邀请好友') }}</button>
             <button :disabled="!inviteLink" @click="copyInvite">{{ t('复制链接') }}</button>
             <button @click="go(home + '/invites')">{{ t('邀请明细') }}</button>
           </div>
@@ -714,6 +748,54 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
   place-items: center;
   padding: calc(58px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
 }
+.free-claim-content {
+  display: grid;
+  justify-items: center;
+  width: min(100%, 360px);
+  gap: clamp(14px, 3vh, 26px);
+}
+.free-claim-invite {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ffdc9880;
+  border-radius: 14px;
+  background: #062832d9;
+  text-align: start;
+}
+.free-claim-invite svg {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #ffdc98;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.free-claim-invite strong, .reward-invite > strong { color: #ffdc98; line-height: 1.3; }
+.free-claim-invite p, .reward-invite p {
+  margin: 4px 0 0;
+  color: #fff2dc;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.reward-invite {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid #ffdc9866;
+  border-radius: 14px;
+  background: #402726;
+  text-align: center;
+}
+.reward-invite p { margin: 0; }
+.reward-invite .reward-invite-status { color: #f0cab7; font-weight: 650; }
+.reward-invite-status:empty { position: absolute; }
+.reward-invite .reward-cta { width: 100%; margin-top: 4px; }
 .free-claim-close {
   position: absolute;
   top: calc(8px + env(safe-area-inset-top));
