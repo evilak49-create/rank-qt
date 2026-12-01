@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useLocale } from './locale.js'
 
 const props = defineProps({
@@ -16,20 +16,36 @@ const from = ref('')
 const to = ref('')
 const hasDates = computed(() => Boolean(from.value || to.value || props.dateFrom || props.dateTo))
 
-watch(() => [props.dateFrom, props.dateTo], ([dateFrom, dateTo]) => {
-  from.value = dateFrom
-  to.value = dateTo
-}, { immediate: true })
+const brasiliaDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+function shiftDate(value, days) {
+  if (!value) return ''
+  const date = new Date(value + 'T00:00:00Z')
+  if (Number.isNaN(date.getTime())) return ''
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().split('T')[0]
+}
 
 function openPicker() {
-  from.value = props.dateFrom
-  to.value = props.dateTo
+  if (filterActive.value) {
+    from.value = props.dateFrom
+    to.value = shiftDate(props.dateTo, 1)
+  } else {
+    to.value = brasiliaDate.format(new Date())
+    from.value = shiftDate(to.value, -1)
+  }
   picker.value.showModal()
 }
 
 function applyDates() {
   picker.value.close()
-  emit('change', { date_from: from.value, date_to: to.value })
+  // The picker ends at midnight, while the API includes the entire date_to day.
+  emit('change', { date_from: from.value, date_to: shiftDate(to.value, -1) })
 }
 
 function clearDates() {
@@ -59,12 +75,12 @@ function clearDates() {
         </div>
         <div class="record-date-filter__grid">
           <label>
-            <span>{{ t('开始日期', 'Data inicial') }}</span>
-            <input v-model="from" type="date" min="0001-01-01" :max="to || '9998-12-31'" />
+            <span>{{ t('开始时间（00:00）', 'Início (00:00)') }}</span>
+            <input v-model="from" type="date" min="0001-01-01" :max="shiftDate(to, -1) || '9998-12-31'" />
           </label>
           <label>
-            <span>{{ t('结束日期', 'Data final') }}</span>
-            <input v-model="to" type="date" :min="from || '0001-01-01'" max="9998-12-31" />
+            <span>{{ t('结束时间（00:00）', 'Fim (00:00)') }}</span>
+            <input v-model="to" type="date" :min="shiftDate(from, 1) || '0001-01-02'" max="9999-01-01" />
           </label>
         </div>
         <div class="record-date-filter__actions">
