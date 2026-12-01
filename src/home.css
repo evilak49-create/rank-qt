@@ -84,10 +84,10 @@
   width: 7px;
   height: 7px;
   margin-bottom: 2px;
-  background: transparent;
+  background: rgb(186 164 135 / 60%);
 }
 .home-gold .carousel button[aria-pressed="true"]::after {
-  background: rgb(255 188 66 / 65%);
+  background: #ffbc42;
 }
 
 .home-gold .shortcuts { gap: 7px; margin-block: 9px 5px; }
