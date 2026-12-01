@@ -1,4 +1,6 @@
 <script setup>
+import { showNotice } from '../feedback'
+import { managePaymentPassword } from '../paymentPassword'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api'
 import { useLocale } from '../locale.js'
@@ -12,6 +14,11 @@ const { t } = useLocale()
 
 defineProps({ route: Object, member: Object })
 const emit = defineEmits(['logout'])
+async function paymentSettings() {
+  if (await managePaymentPassword()) {
+    showNotice(t('支付密码已保存', 'Senha de pagamento salva'), '', 'success')
+  }
+}
 const checkin = ref(null)
 const checkinRequest = new AbortController()
 const quickLinks = [
@@ -75,7 +82,9 @@ onUnmounted(() => checkinRequest.abort())
     </nav>
     <section class="profile-section surface">
       <h2>{{ t('账户安全') }}</h2>
-      <ul class="profile-menu"><li><button @click="go('/reset-password')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>{{ t('修改密码') }}<span aria-hidden="true">›</span></button></li></ul>
+      <ul class="profile-menu"><li><button @click="go('/reset-password')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>{{ t('修改密码') }}<span aria-hidden="true">›</span></button></li>
+        <li><button type="button" @click="paymentSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>{{ t('支付密码', 'Senha de pagamento') }}<span aria-hidden="true">›</span></button></li>
+      </ul>
     </section>
     <button class="profile-logout quiet" @click="emit('logout')">{{ t('退出登录') }}</button>
   </div>

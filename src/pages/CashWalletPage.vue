@@ -1,4 +1,5 @@
 <script setup>
+import { pay } from '../paymentPassword'
 import { createRequestId } from '../requestId.js'
 import { useLocale } from '../locale.js'
 import { computed, onMounted, ref } from 'vue'
@@ -66,6 +67,7 @@ async function submit() {
   const routeKey = currentRoute.value.key
   pending.value = true
   error.value = ''
+  const existingAttempt = !!attempt.value
   let submitted = false
   try {
     if (!attempt.value) {
@@ -78,13 +80,17 @@ async function submit() {
       try { sessionStorage.setItem(attemptKey, JSON.stringify(attempt.value)) } catch {}
     }
     submitted = true
-    await api('/cash-wallet/withdrawals', { body: { request_id: attempt.value.id, amount_cents: requested } })
+    await pay('/cash-wallet/withdrawals', { request_id: attempt.value.id, amount_cents: requested })
     clearAttempt()
     amount.value = ''
     showNotice('提现申请已提交', '可在提现订单中查看处理进度。', 'success')
     emit('refresh-member')
     await load()
   } catch (failure) {
+    if (failure.code === 'payment_password_cancelled') {
+      if (!existingAttempt && !failure.submitted) clearAttempt()
+      return
+    }
     if (submitted && [400, 403, 404, 409, 422].includes(failure.status)) clearAttempt()
     showError(failure)
   } finally {

@@ -1,5 +1,6 @@
 
 <script setup>
+import PaymentPasswordSheet from './PaymentPasswordSheet.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { api } from './api'
 import { provideLocale } from './locale.js'
@@ -365,6 +366,7 @@ onBeforeUnmount(() => window.removeEventListener('cash-club-session-expired', se
     </div>
   </dialog>
   <DataLoading v-if="viewRoute.path !== '/support'" :language="language" />
+  <PaymentPasswordSheet :scope="(member?.id ?? 'guest') + ':' + route.fullPath" />
   <FeedbackDialog :language="language" />
   <PwaOfflineNotice :locale="language" :message="pwaSettings?.copy[language]?.offline" />
 </template>

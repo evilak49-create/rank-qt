@@ -1,4 +1,5 @@
 <script setup>
+import { pay } from '../paymentPassword'
 import EmptyState from '../EmptyState.vue'
 import { createRequestId } from '../requestId.js'
 import { useLocale } from '../locale.js'
@@ -454,14 +455,14 @@ async function confirmWithdrawal() {
     }
     if (currentRoute.value.key !== props.route.key) return
     const key = ['cash-club:pix-withdrawal', props.member.id, snapshot.id, snapshot.amount, snapshot.cpf].join(':')
-    await api('/pix-withdrawals', { body: { request_id: getAttempt(key) } })
+    await pay('/pix-withdrawals', { request_id: getAttempt(key) })
     clearAttempt(key)
     if (currentRoute.value.key === props.route.key) {
       showNotice('提现申请已提交', '可在提现订单中查看处理进度。', 'success')
       resume(home)
     }
   } catch (failure) {
-    showError(failure)
+    if (failure.code !== 'payment_password_cancelled') showError(failure)
   } finally {
     working.value = false
   }

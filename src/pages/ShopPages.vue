@@ -4,6 +4,7 @@ const submissions = new Map()
 </script>
 
 <script setup>
+import { pay } from '../paymentPassword'
 import EmptyState from '../EmptyState.vue'
 import RecordDateFilter from '../RecordDateFilter.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -264,7 +265,7 @@ async function submit() {
   submitting.value = true
   issue.value = ''
   try {
-    const { data } = await api('/platform-funds/orders', { body: payload })
+    const { data } = await pay('/platform-funds/orders', payload)
     submissions.delete(key)
     if (!signal.aborted) {
       emit('refresh-member')
@@ -272,6 +273,10 @@ async function submit() {
       go(redemptionPath(data.id), { replace: true })
     }
   } catch (error) {
+    if (error.code === 'payment_password_cancelled') {
+      if (!previous && !error.submitted) submissions.delete(key)
+      return
+    }
     const knownFailure = [400, 403, 404, 409, 422].includes(error.status)
     if (knownFailure) submissions.delete(key)
     if (signal.aborted) return
