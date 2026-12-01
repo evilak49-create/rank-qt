@@ -72,7 +72,7 @@
   line-height: 1.4;
 }
 .home-gold .carousel {
-  bottom: 3px;
+  bottom: 0;
   left: 50%;
   right: auto;
   transform: translateX(-50%);
@@ -80,13 +80,14 @@
 }
 .home-gold .carousel button { color: transparent; }
 .home-gold .carousel button[aria-pressed]::after {
+  align-self: end;
   width: 7px;
   height: 7px;
+  margin-bottom: 2px;
   background: transparent;
 }
 .home-gold .carousel button[aria-pressed="true"]::after {
-  background: #ffbc42;
-  box-shadow: 0 0 6px #ffb22d;
+  background: rgb(255 188 66 / 65%);
 }
 
 .home-gold .shortcuts { gap: 7px; margin-block: 9px 5px; }

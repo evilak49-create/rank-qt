@@ -18,14 +18,14 @@ const quickLinks = [
   ['/binding', '绑定平台', icons.bind],
   ['/cashback', '现金返利', icons.cashWallet],
   ['/my-packets', '我的红包', icons.protection],
+  ['/fund-records', '资金明细', 'M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h4', 'Movimentações'],
 ]
 const accountLinks = [
-  ['/shop/redemptions', '兑换记录', icons.shop],
+  ['/pix', '收款账户', 'M4 5h16v14H4zM4 10h16m-12 5h3'],
   ['/withdrawal-history', '提现订单', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6m-6 4h6'],
+  ['/shop/redemptions', '兑换记录', icons.shop],
   ['/protection', '我的保障', icons.protection],
   ['/help', '帮助中心', icons.help],
-  ['/fund-records', '资金记录', 'M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h4'],
-  ['/pix', '收款账户', 'M4 5h16v14H4zM4 10h16m-12 5h3'],
 ]
 onMounted(async () => {
   try {
@@ -59,9 +59,9 @@ onUnmounted(() => checkinRequest.abort())
     <nav class="profile-section surface" :aria-label="t('常用功能')">
       <h2>{{ t('常用功能') }}</h2>
       <div class="profile-shortcuts">
-        <button v-for="[link, label, icon] in quickLinks" :key="link" :data-shortcut="link" @click="go(link)">
+        <button v-for="[link, label, icon, translation] in quickLinks" :key="link" :data-shortcut="link" @click="go(link)">
           <span class="profile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path :d="icon"/></svg></span>
-          {{ t(label) }}
+          {{ t(label, translation) }}
         </button>
       </div>
     </nav>
