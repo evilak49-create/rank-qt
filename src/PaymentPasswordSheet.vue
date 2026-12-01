@@ -30,7 +30,6 @@ const complete = computed(() => simpleStage.value
   ? enteredDigits.value.length === 6
   : !!login.value && current.value.length === 6 && pin.value.length === 6 && pin.value === confirmation.value)
 const submitLabel = computed(() => ({
-  setup: t('下一步', 'Continuar'),
   verify: t('确认并提交', 'Confirmar e enviar'),
 })[stage.value] || t('保存支付密码', 'Salvar senha de pagamento'))
 
@@ -83,10 +82,7 @@ watch(stage, () => pinInput.value?.focus(), { flush: 'post' })
 async function submit() {
   if (busy.value || !complete.value) return
   error.value = ''
-  if (stage.value === 'setup') {
-    stage.value = 'confirm'
-    return
-  }
+  if (stage.value === 'setup') return
   if (stage.value === 'confirm' && pin.value !== confirmation.value) {
     confirmation.value = ''
     error.value = t('两次输入的支付密码不同，请再确认。', 'As senhas são diferentes. Confirme novamente.')
@@ -154,12 +150,17 @@ const onlyDigits = event => {
 
 function inputPin(event) {
   error.value = ''
-  if (stage.value === 'confirm') confirmation.value = onlyDigits(event)
-  else pin.value = onlyDigits(event)
+  const digits = onlyDigits(event)
+  if (stage.value === 'confirm') {
+    confirmation.value = digits
+  } else {
+    pin.value = digits
+    if (stage.value === 'setup' && digits.length === 6) stage.value = 'confirm'
+  }
 }
 
 function editPin() {
-  confirmation.value = ''
+  pin.value = confirmation.value = ''
   error.value = ''
   stage.value = 'setup'
 }
@@ -182,10 +183,10 @@ function editPin() {
             <div class="pin-boxes" aria-hidden="true">
               <span v-for="slot in 6" :key="slot" :class="{ filled: slot <= enteredDigits.length, next: slot === enteredDigits.length + 1 }">{{ slot <= enteredDigits.length ? '•' : '' }}</span>
             </div>
-            <input :key="stage" ref="pinInput" :value="enteredDigits" :aria-label="title"
+            <input ref="pinInput" :value="enteredDigits" :aria-label="title"
                    type="password" inputmode="numeric" autocomplete="off" maxlength="6" :disabled="busy" @input="inputPin">
           </div>
-          <button class="primary" :disabled="busy || !complete">{{ submitLabel }}</button>
+          <button v-if="stage !== 'setup'" class="primary" :disabled="busy || !complete">{{ submitLabel }}</button>
           <button v-if="stage === 'confirm'" type="button" class="quiet" :disabled="busy" @click="editPin">{{ t('上一步', 'Voltar') }}</button>
         </form>
         <form v-else-if="stage === 'change'" class="stack" novalidate @submit.prevent="submit">
@@ -210,9 +211,9 @@ function editPin() {
 </template>
 
 <style scoped>
-.payment-sheet { position: fixed; inset: auto 0 0; margin: 0 auto; width: min(100%, 510px); max-width: 100%; max-height: 85dvh; padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 22px 22px 0 0; }
+.payment-sheet { position: fixed; inset: 0; margin: auto; width: min(calc(100% - 32px), 430px); max-width: 100%; max-height: 85dvh; padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 22px; }
 .payment-sheet::backdrop { background: var(--scrim); }
-.payment-panel { padding: 16px 18px max(20px, env(safe-area-inset-bottom)); }
+.payment-panel { padding: 16px 18px 20px; }
 .payment-panel header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .payment-panel h2 { margin: 0; font-size: 19px; }
 .payment-panel p { margin: 0; }
@@ -224,7 +225,7 @@ function editPin() {
 .pin-boxes span.filled, .pin-entry:focus-within .pin-boxes span.next { border-color: var(--accent); }
 .pin-entry input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .01; cursor: text; font-size: 16px; }
 @media (prefers-reduced-motion: no-preference) {
-  .payment-sheet[open] { animation: payment-in 230ms ease-out; }
-  @keyframes payment-in { from { transform: translateY(100%); } }
+  .payment-sheet[open] { animation: payment-in 180ms ease-out; }
+  @keyframes payment-in { from { opacity: 0; transform: scale(.97); } }
 }
 </style>
