@@ -16,8 +16,17 @@ export function safePath(value, fallback = '/') {
   return value
 }
 
+function inviteRegistrationPath(hash) {
+  const token = /^#i\/([A-Za-z0-9_-]{21}[AQgw])$/.exec(hash)?.[1]
+  if (!token) return undefined
+  const bytes = atob(token.replaceAll('-', '+').replaceAll('_', '/') + '==')
+  const code = Array.from(bytes, byte => byte.charCodeAt(0).toString(16).padStart(2, '0')).join('')
+  return '/register?invite_code=' + code
+}
+
 function readRoute() {
-  const fullPath = safePath(aliases[location.hash] ?? location.hash.slice(1))
+  const hash = location.hash
+  const fullPath = safePath(inviteRegistrationPath(hash) ?? aliases[hash] ?? hash.slice(1))
   const [path, query] = fullPath.split(/\?(.*)/s, 2)
   return { fullPath, path, query: new URLSearchParams(query), params: { id: path.match(/(?:^|\/)(\d+)(?:\/|$)/)?.[1] }, key: currentKey }
 }

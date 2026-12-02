@@ -306,6 +306,19 @@ function playBalance(target, signal) {
   })
 }
 
+function handleClaim() {
+  const stack = claimStack.value
+  if (!stack || working.value) return
+  if (stack.available) {
+    openClaim(stack.kind)
+    return
+  }
+  const message = stack.invites > 0
+    ? t('待拆邀请红包留到下一轮', 'Os bônus de convite não abertos ficam para a próxima rodada')
+    : inviteHint.value
+  showNotice(t('暂无可拆红包', 'Nenhum bônus para abrir'), message)
+}
+
 async function openClaim(kind, fromOverlay = false) {
   if (working.value || !claimStack.value?.available) return
   if (!(kind === 'daily' ? claimStack.value.free : claimStack.value.invites)) return
@@ -563,7 +576,7 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
           </div>
           <section v-if="claimStack" class="reward-claim" :aria-label="t('待拆红包', 'Bônus para abrir')">
             <h3 ref="claimHeading" tabindex="-1">{{ t('待拆红包', 'Bônus para abrir') }}</h3>
-            <div class="reward-claim-scene" :data-phase="unsealing ? 'opening' : revealedReward !== null ? 'opened' : claimStack.available ? 'sealed' : 'empty'">
+            <div class="reward-claim-scene" :data-phase="unsealing ? 'opening' : revealedReward !== null ? 'opened' : 'sealed'">
               <img v-if="claimStack.behind >= 3" :src="claimSealed" class="claim-behind far" alt="">
               <img v-if="claimStack.behind >= 2" :src="claimSealed" class="claim-behind right" alt="">
               <img v-if="claimStack.behind >= 1" :src="claimSealed" class="claim-behind left" alt="">
@@ -576,12 +589,9 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
               <span class="claim-invite">{{ t('邀请待拆', 'Convites para abrir') }} <strong>{{ claimStack.invites }}</strong></span>
             </p>
             <p class="claim-state">{{ t('每天免费重置一次', 'A abertura grátis é renovada diariamente') }}</p>
-            <p v-if="!claimStack.available && claimStack.invites > 0 && !working" class="claim-state">
-              {{ t('待拆邀请红包留到下一轮', 'Os bônus de convite não abertos ficam para a próxima rodada') }}
-            </p>
-            <button ref="nextClaimButton" type="button" class="claim-button" :disabled="working || !claimStack.available" @click="openClaim(claimStack.kind)">
+            <button ref="nextClaimButton" type="button" class="claim-button" :disabled="working" @click="handleClaim">
               {{ claimKind ? (revealedReward !== null ? t('红包已拆开', 'Bônus aberto') : t('正在拆开…', 'Abrindo…'))
-                : !claimStack.available ? t('暂无可拆红包', 'Nenhum bônus para abrir')
+                : !claimStack.available ? t('拆开红包', 'Abrir bônus')
                   : claimStack.kind === 'daily' ? t('拆免费红包', 'Abrir bônus diário') : t('拆邀请红包', 'Abrir bônus de convite') }}
             </button>
           </section>
@@ -853,7 +863,6 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 .claim-behind.right { transform:translate(36px,-7px) rotate(17deg) scale(.96); }
 .reward-claim-scene[data-phase='opening'] .claim-front { animation:member-claim-unseal .5s ease both; }
 .reward-claim-scene[data-phase='opened'] .claim-front { animation:member-claim-reveal .27s ease both; }
-.reward-claim-scene[data-phase='empty'] .claim-front { opacity:.4; }
 .claim-count { margin:0 0 2px; }
 .claim-state { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 12px; color:#c6e7e3; font-size:12px; margin:0 0 4px; }
 .claim-reward { position:absolute; top:151px; inset-inline:10px; width:max-content; max-width:calc(100% - 20px); margin:0 auto; padding:6px 12px; border-radius:22px; z-index:2; pointer-events:none; font-weight:800; background:#ffdc98; color:#70232c; box-shadow:0 6px 18px #08283188; font-variant-numeric:tabular-nums; }
