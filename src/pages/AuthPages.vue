@@ -164,7 +164,7 @@ async function submit() {
     if (requiresCurrentPassword.value) body.current_password = currentPassword.value
     if (registering.value) {
       const invitation = props.route.query.get('invite_code') || new URLSearchParams(location.search).get('invite_code')
-      if (/^[a-f\d]{32}$/i.test(invitation ?? '')) body.invite_code = invitation
+      if (/^(?:[1-9][0-9]{0,18}|[a-f\d]{32})$/i.test(invitation ?? '')) body.invite_code = invitation
       const account = await api('/auth/register', { body })
       assignInitialAvatar(account?.id)
       created.value = true

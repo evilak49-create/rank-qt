@@ -17,6 +17,8 @@ export function safePath(value, fallback = '/') {
 }
 
 function inviteRegistrationPath(hash) {
+  const memberId = /^#i\/([1-9][0-9]{0,18})$/.exec(hash)?.[1]
+  if (memberId) return '/register?invite_code=' + memberId
   const token = /^#i\/([A-Za-z0-9_-]{21}[AQgw])$/.exec(hash)?.[1]
   if (!token) return undefined
   const bytes = atob(token.replaceAll('-', '+').replaceAll('_', '/') + '==')
