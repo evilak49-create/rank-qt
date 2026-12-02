@@ -6,15 +6,19 @@ const props = defineProps({
   dateFrom: { type: String, default: '' },
   dateTo: { type: String, default: '' },
   inline: Boolean,
+  platformName: { type: String, default: null },
 })
 const emit = defineEmits(['change'])
 const { t } = useLocale()
 const picker = ref(null)
 const headingId = useId()
-const filterActive = computed(() => Boolean(props.dateFrom || props.dateTo))
+const platformEnabled = computed(() => props.platformName !== null)
+const filterTitle = computed(() => platformEnabled.value ? t('筛选', 'Filtrar') : t('筛选时间', 'Filtrar por data'))
+const filterActive = computed(() => Boolean(props.dateFrom || props.dateTo || props.platformName))
 const from = ref('')
 const to = ref('')
-const hasDates = computed(() => Boolean(from.value || to.value || props.dateFrom || props.dateTo))
+const platform = ref('')
+const hasFilters = computed(() => Boolean(from.value || to.value || platform.value || filterActive.value))
 
 const brasiliaDate = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'America/Sao_Paulo',
@@ -32,6 +36,7 @@ function shiftDate(value, days) {
 }
 
 function openPicker() {
+  platform.value = props.platformName ?? ''
   if (filterActive.value) {
     from.value = props.dateFrom
     to.value = shiftDate(props.dateTo, 1)
@@ -45,12 +50,19 @@ function openPicker() {
 function applyDates() {
   picker.value.close()
   // The picker ends at midnight, while the API includes the entire date_to day.
-  emit('change', { date_from: from.value, date_to: shiftDate(to.value, -1) })
+  const filters = { date_from: from.value, date_to: shiftDate(to.value, -1) }
+  if (platformEnabled.value) filters.platform_name = platform.value.trim()
+  emit('change', filters)
 }
 
-function clearDates() {
+function clearDateRange() {
   from.value = ''
   to.value = ''
+}
+
+function clearFilters() {
+  clearDateRange()
+  platform.value = ''
   applyDates()
 }
 </script>
@@ -59,7 +71,7 @@ function clearDates() {
   <Teleport :to="inline ? 'body' : '#record-date-filter-actions'" :disabled="inline">
     <button class="record-date-filter__trigger" type="button" aria-haspopup="dialog" :data-active="filterActive" @click="openPicker">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16l-6 7v5l-4 2v-7z" /></svg>
-      {{ t('筛选时间', 'Filtrar por data') }}
+      {{ filterTitle }}
       <span v-if="filterActive" class="record-date-filter__dot" :aria-label="t('已筛选', 'Filtro ativo')"></span>
     </button>
   </Teleport>
@@ -68,10 +80,18 @@ function clearDates() {
       <form class="record-date-filter" @submit.prevent="applyDates">
         <div class="record-date-filter__header">
           <div>
-            <h2 :id="headingId">{{ t('筛选时间', 'Filtrar por data') }}</h2>
+            <h2 :id="headingId">{{ filterTitle }}</h2>
             <small>{{ t('巴西利亚时间', 'Horário de Brasília') }}</small>
           </div>
           <button type="button" class="record-date-filter__close" :aria-label="t('关闭', 'Fechar')" autofocus @click="picker.close()">×</button>
+        </div>
+        <label v-if="platformEnabled" class="record-date-filter__platform">
+          <span>{{ t('平台名称', 'Nome da plataforma') }}</span>
+          <input v-model="platform" type="search" maxlength="120" :placeholder="t('输入平台名称', 'Digite o nome da plataforma')" />
+        </label>
+        <div v-if="platformEnabled" class="record-date-filter__time-heading">
+          <button class="text-button record-date-filter__any-time" type="button"
+                  :disabled="!from && !to" @click="clearDateRange">{{ t('不限时间', 'Qualquer data') }}</button>
         </div>
         <div class="record-date-filter__grid">
           <label>
@@ -84,7 +104,7 @@ function clearDates() {
           </label>
         </div>
         <div class="record-date-filter__actions">
-          <button class="quiet" type="button" :disabled="!hasDates" @click="clearDates">{{ t('清除', 'Limpar') }}</button>
+          <button class="quiet" type="button" :disabled="!hasFilters" @click="clearFilters">{{ t('清除', 'Limpar') }}</button>
           <button class="primary" type="submit">{{ t('筛选', 'Filtrar') }}</button>
         </div>
       </form>
@@ -188,10 +208,14 @@ function clearDates() {
 }
 
 .record-date-filter__header small,
+.record-date-filter__platform,
 .record-date-filter__grid label {
   color: var(--muted);
   font-size: 12px;
 }
+
+.record-date-filter__time-heading { display: flex; justify-content: flex-end; }
+.record-date-filter__any-time { min-height: 32px; color: var(--highlight); font-size: 12px; }
 
 .record-date-filter__grid {
   display: grid;
@@ -203,6 +227,7 @@ function clearDates() {
   .record-date-filter__grid { grid-template-columns: minmax(0, 1fr); }
 }
 
+.record-date-filter__platform,
 .record-date-filter__grid label {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

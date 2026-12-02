@@ -5,6 +5,7 @@ import { go } from './navigation'
 import { useLocale } from './locale.js'
 import { formatBrl } from './money'
 import HomeRedPacketEntry from './HomeRedPacketEntry.vue'
+import RecordDateFilter from './RecordDateFilter.vue'
 import sealed from './assets/reward-envelope-sealed.png'
 import unsealed from './assets/reward-envelope-unsealed.png'
 
@@ -14,6 +15,7 @@ const emit = defineEmits(['refresh-member'])
 const { locale, t } = useLocale()
 const pending = ref([])
 const records = ref(null)
+const filters = ref({ platform_name: '', date_from: '', date_to: '' })
 const loadError = ref(false)
 const loading = ref(!props.home)
 const opening = ref(false)
@@ -94,7 +96,13 @@ async function load(targetPage = page, quiet = false) {
   const version = ++requestVersion
   if (!quiet && !props.home) loading.value = true
   try {
-    const response = await api(props.home ? '/rescue-packets?pending_only=1' : '/rescue-packets?page=' + targetPage, {
+    const query = new URLSearchParams(props.home ? { pending_only: '1' } : { page: targetPage })
+    if (!props.home) {
+      for (const [key, value] of Object.entries(filters.value)) {
+        if (value) query.set(key, value)
+      }
+    }
+    const response = await api('/rescue-packets?' + query, {
       signal: request.signal, background: true,
     })
     if (request.signal.aborted || version !== requestVersion) return
@@ -139,12 +147,18 @@ async function open() {
   }
 }
 
+function applyFilters(value) {
+  filters.value = value
+  page = 1
+  load()
+}
+
 function onVisibility() {
   if (!document.hidden) load(page, true)
 }
 
 function formattedDate(value) {
-  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
+  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(value))
 }
 
 onMounted(() => {
@@ -163,6 +177,8 @@ onUnmounted(() => {
 
 <template>
   <HomeRedPacketEntry v-if="home && pending.length" :count="pending.length" />
+  <RecordDateFilter v-if="!home" :date-from="filters.date_from" :date-to="filters.date_to"
+                    :platform-name="filters.platform_name" @change="applyFilters" />
   <div v-if="!home" class="rescue-page">
     <p v-if="loading" role="status">{{ t('正在加载…', 'Carregando…') }}</p>
     <button v-else-if="loadError" type="button" class="text-button" @click="load()">{{ t('重新加载红包', 'Tentar carregar novamente') }}</button>
@@ -172,7 +188,10 @@ onUnmounted(() => {
         <p v-if="!pending.length">{{ t('暂无待拆红包', 'Nenhum bônus para abrir') }}</p>
         <div v-for="packet in pending" :key="packet.id" class="rescue-row">
           <img :src="sealed" alt="">
-          <strong>{{ packet.platform_name }}</strong>
+          <span>
+            <strong>{{ packet.platform_name }}</strong>
+            <time v-if="packet.release_at" :datetime="packet.release_at">{{ formattedDate(packet.release_at) }}</time>
+          </span>
           <button class="primary" type="button" @click="show(packet)">{{ t('拆开', 'Abrir') }}</button>
         </div>
       </section>
@@ -180,7 +199,10 @@ onUnmounted(() => {
         <h2 id="rescue-credits">{{ t('入账记录', 'Histórico de créditos') }}</h2>
         <p v-if="!records?.data?.length">{{ t('暂无入账记录', 'Nenhum crédito registrado') }}</p>
         <div v-for="packet in records?.data" :key="packet.id" class="rescue-row">
-          <span><strong>{{ packet.platform_name }}</strong><small>{{ formattedDate(packet.opened_at) }}</small></span>
+          <span>
+            <strong>{{ packet.platform_name }}</strong>
+            <time :datetime="packet.opened_at">{{ formattedDate(packet.opened_at) }}</time>
+          </span>
           <strong>+{{ formatBrl(packet.amount_cents) }}</strong>
         </div>
         <div v-if="records?.last_page > 1" class="rescue-pager">
@@ -235,7 +257,8 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.rescue-row small { display: block; }
+.rescue-row time { display: block; color: var(--muted); font-size: 12px; }
+.rescue-row > span { min-width: 0; overflow-wrap: anywhere; }
 .rescue-page { display: grid; gap: 1rem; padding-block: 1rem 2rem; }
 .rescue-list { padding: 1rem; border: 1px solid #d9a98870; border-radius: 1rem; }
 .rescue-list h2 { margin: 0 0 .65rem; font-size: 1rem; }

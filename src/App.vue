@@ -133,7 +133,7 @@ const recordsLinks = {
   '/protection': ['/protection/claims', '申诉记录'],
 }
 const recordsLink = computed(() => recordsLinks[viewRoute.value.path])
-const dateFilterPaths = new Set(['/fund-records', '/withdrawal-history', '/cashback/records', '/protection/claims', '/shop/redemptions', '/rescue-fund/records'])
+const dateFilterPaths = new Set(['/fund-records', '/withdrawal-history', '/cashback/records', '/protection/claims', '/shop/redemptions', '/rescue-fund/records', '/my-packets', '/rescue-fund'])
 const dateFilterHeader = computed(() => viewReady.value && dateFilterPaths.has(viewRoute.value.path))
 const ready = computed(() => !requiresSession.value || (sessionState.value === 'ready' && Boolean(member.value)))
 const viewReady = computed(() => (auth.value || ready.value) &&
