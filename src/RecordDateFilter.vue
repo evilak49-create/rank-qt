@@ -7,6 +7,7 @@ const props = defineProps({
   dateTo: { type: String, default: '' },
   inline: Boolean,
   platformName: { type: String, default: null },
+  platformOptions: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['change'])
 const { t } = useLocale()
@@ -18,6 +19,15 @@ const filterActive = computed(() => Boolean(props.dateFrom || props.dateTo || pr
 const from = ref('')
 const to = ref('')
 const platform = ref('')
+const platformSearch = ref('')
+const platformExpanded = ref(false)
+const platformTrigger = ref(null)
+const platformLabelId = useId()
+const platformOptionsId = useId()
+const matchingPlatforms = computed(() => {
+  const query = platformSearch.value.trim().toLowerCase()
+  return props.platformOptions.filter(name => name.toLowerCase().includes(query))
+})
 const hasFilters = computed(() => Boolean(from.value || to.value || platform.value || filterActive.value))
 
 const brasiliaDate = new Intl.DateTimeFormat('sv-SE', {
@@ -37,6 +47,8 @@ function shiftDate(value, days) {
 
 function openPicker() {
   platform.value = props.platformName ?? ''
+  platformSearch.value = ''
+  platformExpanded.value = false
   if (filterActive.value) {
     from.value = props.dateFrom
     to.value = shiftDate(props.dateTo, 1)
@@ -51,8 +63,27 @@ function applyDates() {
   picker.value.close()
   // The picker ends at midnight, while the API includes the entire date_to day.
   const filters = { date_from: from.value, date_to: shiftDate(to.value, -1) }
-  if (platformEnabled.value) filters.platform_name = platform.value.trim()
+  if (platformEnabled.value) filters.platform_name_exact = platform.value
   emit('change', filters)
+}
+
+function togglePlatforms() {
+  platformSearch.value = ''
+  platformExpanded.value = !platformExpanded.value
+}
+
+function selectPlatform(name) {
+  platform.value = name
+  platformExpanded.value = false
+  platformTrigger.value?.focus()
+}
+
+function closePlatformsOnEscape(event) {
+  if (!platformExpanded.value) return
+  event.stopPropagation()
+  event.preventDefault()
+  platformExpanded.value = false
+  platformTrigger.value?.focus()
 }
 
 function clearDateRange() {
@@ -85,10 +116,29 @@ function clearFilters() {
           </div>
           <button type="button" class="record-date-filter__close" :aria-label="t('关闭', 'Fechar')" autofocus @click="picker.close()">×</button>
         </div>
-        <label v-if="platformEnabled" class="record-date-filter__platform">
-          <span>{{ t('平台名称', 'Nome da plataforma') }}</span>
-          <input v-model="platform" type="search" maxlength="120" :placeholder="t('输入平台名称', 'Digite o nome da plataforma')" />
-        </label>
+        <div v-if="platformEnabled" class="record-date-filter__platform" @keydown.esc="closePlatformsOnEscape">
+          <span :id="platformLabelId">{{ t('平台名称', 'Nome da plataforma') }}</span>
+          <button ref="platformTrigger" class="record-date-filter__platform-toggle" type="button" :aria-expanded="platformExpanded"
+                  :aria-controls="platformOptionsId" :aria-describedby="platformLabelId" @click="togglePlatforms">
+            <span>{{ platform || t('全部平台', 'Todas as plataformas') }}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div v-show="platformExpanded" :id="platformOptionsId" class="record-date-filter__platform-panel">
+            <input v-model="platformSearch" type="search" autocomplete="off" maxlength="120"
+                   :aria-label="t('输入平台名称搜索', 'Buscar pelo nome da plataforma')"
+                   :placeholder="t('输入平台名称搜索', 'Buscar pelo nome da plataforma')" @keydown.enter.prevent />
+            <div class="record-date-filter__platform-results">
+              <button v-if="!platformSearch.trim()" type="button" :aria-pressed="!platform" @click="selectPlatform('')">
+                {{ t('全部平台', 'Todas as plataformas') }}
+              </button>
+              <button v-for="name in matchingPlatforms" :key="name" type="button" :aria-pressed="platform === name"
+                      @click="selectPlatform(name)">{{ name }}</button>
+              <p v-if="!matchingPlatforms.length" role="status">
+                {{ platformOptions.length ? t('未找到匹配的平台', 'Nenhuma plataforma encontrada') : t('暂无有红包记录的平台', 'Nenhuma plataforma com bônus') }}
+              </p>
+            </div>
+          </div>
+        </div>
         <div v-if="platformEnabled" class="record-date-filter__time-heading">
           <button class="text-button record-date-filter__any-time" type="button"
                   :disabled="!from && !to" @click="clearDateRange">{{ t('不限时间', 'Qualquer data') }}</button>
@@ -234,6 +284,46 @@ function clearFilters() {
   min-width: 0;
   gap: 4px;
 }
+
+.record-date-filter__platform-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface-raised);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.record-date-filter__platform-toggle svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
+.record-date-filter__platform-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.record-date-filter__platform-panel {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.record-date-filter__platform-results { max-height: 198px; overflow: auto; overscroll-behavior: contain; }
+.record-date-filter__platform-results p { margin: 0; padding: 12px 8px; }
+.record-date-filter__platform-results button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border-radius: 6px;
+  color: var(--text);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.record-date-filter__platform-results button[aria-pressed="true"],
+.record-date-filter__platform-results button:hover { background: var(--surface-highlight); color: var(--highlight); }
 
 .record-date-filter__actions {
   justify-content: flex-end;

@@ -15,7 +15,8 @@ const emit = defineEmits(['refresh-member'])
 const { locale, t } = useLocale()
 const pending = ref([])
 const records = ref(null)
-const filters = ref({ platform_name: '', date_from: '', date_to: '' })
+const filters = ref({ platform_name_exact: '', date_from: '', date_to: '' })
+const platformNames = ref([])
 const loadError = ref(false)
 const loading = ref(!props.home)
 const opening = ref(false)
@@ -109,6 +110,7 @@ async function load(targetPage = page, quiet = false) {
     pending.value = response.pending
     if (!props.home) {
       records.value = response.records
+      platformNames.value = response.platform_names ?? []
       page = targetPage
     } else {
       await announceRain()
@@ -178,7 +180,7 @@ onUnmounted(() => {
 <template>
   <HomeRedPacketEntry v-if="home && pending.length" :count="pending.length" />
   <RecordDateFilter v-if="!home" :date-from="filters.date_from" :date-to="filters.date_to"
-                    :platform-name="filters.platform_name" @change="applyFilters" />
+                    :platform-name="filters.platform_name_exact" :platform-options="platformNames" @change="applyFilters" />
   <div v-if="!home" class="rescue-page">
     <p v-if="loading" role="status">{{ t('正在加载…', 'Carregando…') }}</p>
     <button v-else-if="loadError" type="button" class="text-button" @click="load()">{{ t('重新加载红包', 'Tentar carregar novamente') }}</button>
