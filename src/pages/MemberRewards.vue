@@ -48,6 +48,10 @@ const dismissedFreeClaim = ref(null)
 const nextClaimButton = ref(null)
 const inviteCard = ref(null)
 const inviteButton = ref(null)
+const inviteDialog = ref(null)
+const inviteDialogInput = ref(null)
+const inviteDialogLinkVisible = ref(false)
+const inviteDialogStatus = ref('')
 const claimHeading = ref(null)
 const balanceAmount = ref(null)
 const animatedBalance = ref(null)
@@ -313,10 +317,9 @@ function handleClaim() {
     openClaim(stack.kind)
     return
   }
-  const message = stack.invites > 0
-    ? t('待拆邀请红包留到下一轮', 'Os bônus de convite não abertos ficam para a próxima rodada')
-    : inviteHint.value
-  showNotice(t('暂无可拆红包', 'Nenhum bônus para abrir'), message)
+  inviteDialogLinkVisible.value = false
+  inviteDialogStatus.value = ''
+  inviteDialog.value?.showModal()
 }
 
 async function openClaim(kind, fromOverlay = false) {
@@ -392,27 +395,32 @@ async function openClaim(kind, fromOverlay = false) {
   }
 }
 
-async function copyInvite() {
+function revealInviteLink(inDialog) {
+  if (inDialog) inviteDialogLinkVisible.value = true
+  else linkVisible.value = true
+  nextTick(() => (inDialog ? inviteDialogInput : inviteInput).value?.focus())
+}
+
+async function copyInvite(inDialog = false) {
   if (!inviteLink.value) return
-  info.value = ''
+  const feedback = inDialog ? inviteDialogStatus : info
+  feedback.value = ''
   try {
     await navigator.clipboard.writeText(inviteLink.value)
-    info.value = '邀请链接已复制。'
+    feedback.value = '邀请链接已复制。'
   } catch {
-    info.value = '请选中并复制邀请链接。'
-    linkVisible.value = true
-    requestAnimationFrame(() => { inviteInput.value?.focus(); inviteInput.value?.select() })
+    feedback.value = '请选中并复制邀请链接。'
+    revealInviteLink(inDialog)
   }
 }
 
-async function shareInvite() {
+async function shareInvite(inDialog = false) {
   if (!inviteLink.value) return
   if (navigator.share) {
     try { await navigator.share({ title: t(pageCopy.value?.opening_title || '现金红包邀请'), url: inviteLink.value }); return }
     catch (failure) { if (failure.name === 'AbortError') return }
   }
-  linkVisible.value = true
-  requestAnimationFrame(() => inviteInput.value?.focus())
+  revealInviteLink(inDialog)
 }
 
 function editPix() {
@@ -535,6 +543,26 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
         </div>
       </div>
     </dialog>
+    <dialog ref="inviteDialog" class="reward-invite-dialog" aria-labelledby="reward-invite-dialog-title"
+            aria-describedby="reward-invite-dialog-hint" @click.self="inviteDialog.close()">
+      <div class="reward-invite">
+        <button class="reward-invite-dismiss" type="button" :aria-label="t('关闭', 'Fechar')" @click="inviteDialog.close()">×</button>
+        <svg class="reward-invite-symbol" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.shop"/></svg>
+        <h2 id="reward-invite-dialog-title">{{ t('邀请好友，多拆红包', 'Convide amigos para abrir mais bônus') }}</h2>
+        <p v-if="claimStack?.invites > 0 && !claimStack.available">{{ t('待拆邀请红包留到下一轮', 'Os bônus de convite não abertos ficam para a próxima rodada') }}</p>
+        <p id="reward-invite-dialog-hint">{{ inviteHint }}</p>
+        <button type="button" class="reward-cta" autofocus :disabled="!inviteLink" @click="shareInvite(true)">
+          {{ t('邀请好友', 'Convidar amigos') }}
+        </button>
+        <template v-if="inviteDialogLinkVisible">
+          <label class="field">{{ t('邀请链接') }}
+            <input ref="inviteDialogInput" :value="inviteLink" readonly @focus="$event.target.select()">
+          </label>
+          <button class="text-button reward-invite-copy" type="button" @click="copyInvite(true)">{{ t('复制链接') }}</button>
+        </template>
+        <p v-if="inviteDialogStatus" role="status">{{ t(inviteDialogStatus) }}</p>
+      </div>
+    </dialog>
   </Teleport>
   <div class="member-page" :class="{ 'reward-page': isHome }" :aria-busy="loading">
     <template v-if="isHome">
@@ -605,7 +633,7 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
             </p>
             <strong>{{ t('邀请好友，多拆红包', 'Convide amigos para abrir mais bônus') }}</strong>
             <p>{{ inviteHint }}</p>
-            <button ref="inviteButton" type="button" class="reward-cta" :disabled="!inviteLink" @click="shareInvite">
+            <button ref="inviteButton" type="button" class="reward-cta" :disabled="!inviteLink" @click="shareInvite()">
               <svg aria-hidden="true" viewBox="0 0 24 24">
                 <path d="M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m10-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm5 1v6m-3-3h6"/>
               </svg>
@@ -613,7 +641,7 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
             </button>
           </section>
           <div class="reward-options">
-            <button :disabled="!inviteLink" @click="copyInvite">{{ t('复制链接') }}</button>
+            <button :disabled="!inviteLink" @click="copyInvite()">{{ t('复制链接') }}</button>
             <button @click="go(home + '/invites')">{{ t('邀请明细') }}</button>
           </div>
           <label v-if="linkVisible" class="field">{{ t('邀请链接') }}
@@ -807,6 +835,22 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 .reward-invite .reward-invite-status { color: #f0cab7; font-weight: 650; }
 .reward-invite-status:empty { position: absolute; }
 .reward-invite .reward-cta { width: 100%; margin-top: 4px; }
+.reward-invite-dialog {
+  width: min(360px, calc(100% - 32px));
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  color: #fff2dc;
+  background: #402726;
+}
+.reward-invite-dialog::backdrop { background: var(--scrim); }
+.reward-invite-dialog .reward-invite { position: relative; padding: 20px 16px 16px; }
+.reward-invite-dialog h2 { margin: 0; color: #ffdc98; font-size: 18px; line-height: 1.3; }
+.reward-invite-dismiss { position: absolute; inset: 4px 4px auto auto; width: 44px; height: 44px; font-size: 23px; }
+.reward-invite-symbol { width: 25px; height: 25px; margin-bottom: 4px; fill: none; stroke: #ffdc98; stroke-width: 1.5; }
+.reward-invite-dialog .field { width: 100%; min-width: 0; margin-top: 4px; text-align: start; }
+.reward-invite-copy { min-height: 38px; color: #ffdc98; }
 .free-claim-close {
   position: absolute;
   top: calc(8px + env(safe-area-inset-top));
