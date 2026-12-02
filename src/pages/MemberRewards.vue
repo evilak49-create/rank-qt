@@ -102,11 +102,12 @@ function openFloatingFreeClaim() {
   openClaim('daily', true)
 }
 const inviteLink = computed(() => {
-  const relative = packets.value?.invite_url
-  if (typeof relative !== 'string') return ''
+  const link = packets.value?.invite_url
+  if (typeof link !== 'string' || !link) return ''
   try {
-    const url = new URL(relative, location.origin)
-    return url.origin === location.origin ? url.href : ''
+    const url = new URL(link, location.origin)
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return ''
+    return url.origin === location.origin || link.startsWith('https://') ? url.href : ''
   } catch {
     return ''
   }

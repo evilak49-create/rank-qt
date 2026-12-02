@@ -180,7 +180,7 @@ watchNotice(error, () => t('现金返利提醒', 'Aviso de cashback'), 'error')
       </div>
       <div class="cashback-next">
         <div class="cashback-next-heading">
-          <h3>{{ t('距下次派发', 'Próximo crédito em') }}</h3>
+          <h3>{{ t('距离下次派发', 'Próximo crédito em') }}</h3>
           <time v-if="nextDispatch > currentTime" class="cashback-next-date" :datetime="new Date(nextDispatch).toISOString()">
             {{ formattedDate(new Date(nextDispatch).toISOString()) }}
           </time>
