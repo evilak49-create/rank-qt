@@ -1,5 +1,6 @@
 
 <script setup>
+import { trackMemberConversions, trackPromotionLanding } from './promotionEvents'
 import PaymentPasswordSheet from './PaymentPasswordSheet.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { api } from './api'
@@ -295,8 +296,22 @@ function fallback() {
   return '/'
 }
 
+watch(() => member.value?.has_ad_tracking ? member.value.id : null, (id, _, onCleanup) => {
+  if (id === null) return
+  const controller = new AbortController()
+  const track = () => trackMemberConversions(controller.signal)
+  document.addEventListener('visibilitychange', track)
+  const timer = setInterval(track, 30000)
+  track()
+  onCleanup(() => {
+    controller.abort()
+    clearInterval(timer)
+    document.removeEventListener('visibilitychange', track)
+  })
+})
 onMounted(() => {
   window.addEventListener('cash-club-session-expired', sessionExpired)
+  trackPromotionLanding()
   refreshMember()
 })
 onBeforeUnmount(() => window.removeEventListener('cash-club-session-expired', sessionExpired))

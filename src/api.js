@@ -5,7 +5,7 @@ export const apiLoading = computed(() => pending.value > 0)
 
 const responses = new Map()
 const cacheLimit = 100
-const queryPosts = new Set(['/support/chat', '/auth/captcha', '/platform-funds/preview'])
+const queryPosts = new Set(['/support/chat', '/auth/captcha', '/platform-funds/preview', '/promotion-events/view', '/promotion-events/ack'])
 let cacheVersion = 0
 let writesInProgress = 0
 let authenticated = false
