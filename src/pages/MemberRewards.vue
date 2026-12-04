@@ -256,9 +256,8 @@ async function playRewardFlight(reduced, signal) {
   const total = balanceAmount.value
   if (!label || !total || signal.aborted) return
   const amount = total.getBoundingClientRect()
-  const card = total.closest('.reward-balance').getBoundingClientRect()
   const bounds = label.getBoundingClientRect()
-  const endX = Math.min(amount.right + 8, card.right - bounds.width - 10) - bounds.left
+  const endX = amount.left + (amount.width - bounds.width) / 2 - bounds.left
   const endY = amount.top + (amount.height - bounds.height) / 2 - bounds.top
   const arrive = `translate(${endX}px, ${endY}px)`
   if (reduced) {
@@ -585,44 +584,44 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 
       <section v-else-if="round" class="reward-board">
         <div class="reward-balance">
-          <img :src="packetOpened" alt="">
-          <div>
+          <div class="reward-total">
             <h2>{{ t(pageCopy?.balance_title || '累计红包') }}</h2>
             <strong ref="balanceAmount">{{ money(displayBalance) }}</strong>
           </div>
-        </div>
-        <div class="reward-panel">
           <div class="reward-target">
-            <strong v-if="round.frozen_cents > 0">{{ t('提现处理中') }}</strong>
-            <strong v-else-if="round.remaining_cents > 0">{{ t('还差') }} <em>{{ money(round.remaining_cents) }}</em> {{ t('可提现') }}</strong>
-            <strong v-else>{{ t('已达到提现目标') }}</strong>
+            <h2 v-if="round.frozen_cents > 0 || round.remaining_cents <= 0">{{ t('提现进度') }}</h2>
+            <h2 v-else>{{ t('距离提现还差', 'Falta para sacar') }}</h2>
+            <strong v-if="round.frozen_cents > 0" class="reward-target-status">{{ t('提现处理中') }}</strong>
+            <strong v-else-if="round.remaining_cents > 0">{{ money(round.remaining_cents) }}</strong>
+            <strong v-else class="reward-target-status">{{ t('已达到提现目标') }}</strong>
           </div>
-          <progress class="reward-progress" :value="displayProgress" :max="round.threshold_cents" :aria-label="t('提现进度')"></progress>
-          <div class="reward-progress-values">
-            <span>{{ t('已累计', 'Acumulado') }} {{ money(displayBalance) }}</span>
-            <span>{{ t('提现门槛', 'Meta de saque') }} {{ money(round.threshold_cents) }}</span>
+          <div class="reward-balance-progress">
+            <progress class="reward-progress" :value="displayProgress" :max="round.threshold_cents" :aria-label="t('提现进度')"></progress>
+            <small>{{ t('提现门槛', 'Meta de saque') }} {{ money(round.threshold_cents) }}</small>
           </div>
-          <section v-if="claimStack" class="reward-claim" :aria-label="t('待拆红包', 'Bônus para abrir')">
-            <h3 ref="claimHeading" tabindex="-1">{{ t('待拆红包', 'Bônus para abrir') }}</h3>
-            <div class="reward-claim-scene" :data-phase="unsealing ? 'opening' : revealedReward !== null ? 'opened' : 'sealed'">
-              <img v-if="claimStack.behind >= 3" :src="claimSealed" class="claim-behind far" alt="">
-              <img v-if="claimStack.behind >= 2" :src="claimSealed" class="claim-behind right" alt="">
-              <img v-if="claimStack.behind >= 1" :src="claimSealed" class="claim-behind left" alt="">
-              <img :src="revealedReward !== null ? claimOpened : claimSealed" class="claim-front" alt="">
-            </div>
-            <p v-if="revealedReward !== null" ref="flyingReward" class="claim-reward" role="status">+{{ money(revealedReward).replace(/\s+/g, '') }}</p>
-            <p class="claim-count">{{ t('可拆次数', 'Aberturas disponíveis') }} <strong>{{ claimStack.available }}</strong></p>
-            <p class="claim-state">
-              <span class="claim-free">{{ t('每日免费', 'Grátis por dia') }} <strong>{{ claimStack.free }}/1</strong></span>
-              <span class="claim-invite">{{ t('邀请待拆', 'Convites para abrir') }} <strong>{{ claimStack.invites }}</strong></span>
-            </p>
-            <p class="claim-state">{{ t('每天免费重置一次', 'A abertura grátis é renovada diariamente') }}</p>
-            <button ref="nextClaimButton" type="button" class="claim-button" :disabled="working" @click="handleClaim">
-              {{ claimKind ? (revealedReward !== null ? t('红包已拆开', 'Bônus aberto') : t('正在拆开…', 'Abrindo…'))
-                : !claimStack.available ? t('拆开红包', 'Abrir bônus')
-                  : claimStack.kind === 'daily' ? t('拆免费红包', 'Abrir bônus diário') : t('拆邀请红包', 'Abrir bônus de convite') }}
-            </button>
-          </section>
+        </div>
+        <section v-if="claimStack" class="reward-claim" :aria-label="t('待拆红包', 'Bônus para abrir')">
+          <h3 ref="claimHeading" tabindex="-1">{{ t('待拆红包', 'Bônus para abrir') }}</h3>
+          <div class="reward-claim-scene" :data-phase="unsealing ? 'opening' : revealedReward !== null ? 'opened' : 'sealed'">
+            <img v-if="claimStack.behind >= 3" :src="claimSealed" class="claim-behind far" alt="">
+            <img v-if="claimStack.behind >= 2" :src="claimSealed" class="claim-behind right" alt="">
+            <img v-if="claimStack.behind >= 1" :src="claimSealed" class="claim-behind left" alt="">
+            <img :src="revealedReward !== null ? claimOpened : claimSealed" class="claim-front" alt="">
+          </div>
+          <p v-if="revealedReward !== null" ref="flyingReward" class="claim-reward" role="status">+{{ money(revealedReward).replace(/\s+/g, '') }}</p>
+          <p class="claim-count">{{ t('可拆次数', 'Aberturas disponíveis') }} <strong>{{ claimStack.available }}</strong></p>
+          <button ref="nextClaimButton" type="button" class="claim-button" :disabled="working" @click="handleClaim">
+            {{ claimKind ? (revealedReward !== null ? t('红包已拆开', 'Bônus aberto') : t('正在拆开…', 'Abrindo…'))
+              : !claimStack.available ? t('拆开红包', 'Abrir bônus')
+                : claimStack.kind === 'daily' ? t('拆免费红包', 'Abrir bônus diário') : t('拆邀请红包', 'Abrir bônus de convite') }}
+          </button>
+          <p class="claim-state">
+            <span class="claim-free">{{ t('每日免费', 'Grátis por dia') }} <strong>{{ claimStack.free }}/1</strong></span>
+            <span class="claim-invite">{{ t('邀请待拆', 'Convites para abrir') }} <strong>{{ claimStack.invites }}</strong></span>
+          </p>
+          <p class="claim-state">{{ t('每天免费重置一次', 'A abertura grátis é renovada diariamente') }}</p>
+        </section>
+        <div class="reward-panel">
           <button v-if="ready" type="button" class="reward-cta" :disabled="working" @click="go(withdraw)">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.cashWallet"/></svg>
             {{ t('申请提现') }}
@@ -760,11 +759,13 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 </template>
 
 <style scoped>
-.reward-balance strong { display:block; width:fit-content; max-width:100%; }
-.reward-claim { position:relative; text-align:center; padding:14px; border:1px solid #2d7074; border-radius:15px; color:#fff2dc; background:radial-gradient(ellipse at 50% 38%,#146570 0%,#0a414a 45%,#052931 83%); }
+.reward-claim { --claim-scene-height: clamp(96px, 23vh, 148px); position:relative; text-align:center; padding:10px 12px; border:1px solid #2d7074; border-radius:15px; color:#fff2dc; background:radial-gradient(ellipse at 50% 38%,#146570 0%,#0a414a 45%,#052931 83%); }
+@media (max-height: 540px) {
+  .reward-claim { --claim-scene-height: clamp(82px, 18vh, 105px); }
+}
 .reward-claim h3 { margin:0; font-size:16px; }
-.reward-claim-scene { position:relative; width:min(100%, 238px); height:191px; margin:7px auto 2px; }
-.reward-claim-scene > img { position:absolute; width:114px; height:182px; inset:6px auto auto calc(50% - 57px); object-fit:contain; filter:drop-shadow(0 5px 7px #08232b9c); }
+.reward-claim-scene { position:relative; width:min(100%, 238px); height:var(--claim-scene-height); margin:4px auto 2px; }
+.reward-claim-scene > img { position:absolute; width:min(118px, 52%); height:100%; inset:0 0 auto; margin-inline:auto; object-fit:contain; filter:drop-shadow(0 5px 7px #08232b9c); }
 .free-claim-dialog {
   position: fixed;
   inset: 0;
@@ -909,8 +910,8 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 .reward-claim-scene[data-phase='opened'] .claim-front { animation:member-claim-reveal .27s ease both; }
 .claim-count { margin:0 0 2px; }
 .claim-state { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 12px; color:#c6e7e3; font-size:12px; margin:0 0 4px; }
-.claim-reward { position:absolute; top:151px; inset-inline:10px; width:max-content; max-width:calc(100% - 20px); margin:0 auto; padding:6px 12px; border-radius:22px; z-index:2; pointer-events:none; font-weight:800; background:#ffdc98; color:#70232c; box-shadow:0 6px 18px #08283188; font-variant-numeric:tabular-nums; }
-.claim-button { width:100%; min-height:44px; margin-top:7px; padding:6px 12px; border-radius:10px; color:#711f29; background:#ffdc98; font-weight:800; }
+.claim-reward { position:absolute; top:calc(var(--claim-scene-height) + 4px); inset-inline:10px; width:max-content; max-width:calc(100% - 20px); margin:0 auto; padding:6px 12px; border-radius:22px; z-index:2; pointer-events:none; font-weight:800; background:#ffdc98; color:#70232c; box-shadow:0 6px 18px #08283188; font-variant-numeric:tabular-nums; }
+.claim-button { width:100%; min-height:44px; margin:3px 0 5px; padding:6px 12px; border-radius:10px; color:#711f29; background:#ffdc98; font-weight:800; }
 .claim-button:disabled { color:#c6e7e3; background:#123b43; opacity:1; }
 @keyframes member-claim-unseal { 28% { transform:translateY(-8px) rotate(-9deg); } 60% { transform:translateY(-10px) rotate(8deg) scale(1.12); } }
 @keyframes member-claim-reveal { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
