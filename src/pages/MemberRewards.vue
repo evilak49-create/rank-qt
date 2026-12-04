@@ -555,16 +555,23 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
         <svg class="reward-invite-symbol" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.shop"/></svg>
         <h2 id="reward-invite-dialog-title">{{ t('邀请好友，多拆红包', 'Convide amigos para abrir mais bônus') }}</h2>
         <p v-if="claimStack?.invites > 0 && !claimStack.available">{{ t('待拆邀请红包留到下一轮', 'Os bônus de convite não abertos ficam para a próxima rodada') }}</p>
-        <p id="reward-invite-dialog-hint">{{ inviteHint }}</p>
-        <button type="button" class="reward-cta" autofocus :disabled="!inviteLink" @click="shareInvite(true)">
-          {{ t('邀请好友', 'Convidar amigos') }}
-        </button>
-        <template v-if="inviteDialogLinkVisible">
-          <label class="field">{{ t('分享内容', 'Conteúdo para compartilhar') }}
-            <textarea ref="inviteDialogInput" :value="inviteShareText" rows="3" readonly @focus="$event.target.select()"></textarea>
-          </label>
-          <button class="text-button reward-invite-copy" type="button" @click="copyInvite(true)">{{ t('复制链接') }}</button>
-        </template>
+        <p id="reward-invite-dialog-hint">{{
+          dailyClaimOpened ? t(
+            '您今天免费拆红包的次数用完了，邀请好友注册，即可获得拆红包机会，满额即可申请提现。',
+            'Você já usou sua abertura grátis de hoje. Convide amigos para se cadastrar e ganhe mais chances de abrir bônus. Ao atingir a meta, você pode solicitar o saque.',
+          ) : inviteHint
+        }}</p>
+        <div class="reward-share-actions reward-invite-actions">
+          <button type="button" class="reward-share-copy reward-invite-copy" :disabled="!inviteLink" @click="copyInvite(true)">
+            {{ t('复制链接') }}
+          </button>
+          <button type="button" class="reward-share-invite" autofocus :disabled="!inviteLink" @click="shareInvite(true)">
+            {{ t('邀请好友', 'Convidar amigos') }}
+          </button>
+        </div>
+        <label v-if="inviteDialogLinkVisible" class="field">{{ t('分享内容', 'Conteúdo para compartilhar') }}
+          <textarea ref="inviteDialogInput" :value="inviteShareText" rows="3" readonly @focus="$event.target.select()"></textarea>
+        </label>
         <p v-if="inviteDialogStatus" role="status">{{ t(inviteDialogStatus) }}</p>
       </div>
     </dialog>
@@ -618,11 +625,11 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
             <img :src="revealedReward !== null ? claimOpened : claimSealed" class="claim-front" alt="">
           </button>
           <p v-if="revealedReward !== null" ref="flyingReward" class="claim-reward" role="status">+{{ money(revealedReward).replace(/\s+/g, '') }}</p>
-          <p class="visually-hidden claim-count">{{ t('可拆次数', 'Aberturas disponíveis') }} <strong>{{ claimStack.available }}</strong></p>
           <button ref="nextClaimButton" type="button" class="claim-button" :disabled="working" @click="handleClaim">
             {{ claimKind ? (revealedReward !== null ? t('红包已拆开', 'Bônus aberto') : t('正在拆开…', 'Abrindo…'))
               : t('拆开红包', 'Abrir bônus') }}
           </button>
+          <p class="claim-count" aria-live="polite">{{ t('可拆次数', 'Aberturas disponíveis') }} <strong>{{ claimStack.available }}</strong></p>
         </section>
         <section ref="inviteCard" class="reward-share" :aria-label="t('邀请奖励', 'Recompensa por convite')">
           <div class="reward-share-actions">
@@ -822,7 +829,7 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
   text-align: center;
 }
 .reward-invite p { margin: 0; }
-.reward-invite .reward-cta { width: 100%; margin-top: 4px; }
+.reward-invite-actions { width: 100%; margin-top: 4px; }
 .reward-invite-dialog {
   width: min(360px, calc(100% - 32px));
   max-height: calc(100dvh - 28px);
@@ -838,7 +845,6 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 .reward-invite-dismiss { position: absolute; inset: 4px 4px auto auto; width: 44px; height: 44px; font-size: 23px; }
 .reward-invite-symbol { width: 25px; height: 25px; margin-bottom: 4px; fill: none; stroke: #ffdc98; stroke-width: 1.5; }
 .reward-invite-dialog .field { width: 100%; min-width: 0; margin-top: 4px; text-align: start; }
-.reward-invite-copy { min-height: 38px; color: #ffdc98; }
 .free-claim-close {
   position: absolute;
   top: calc(8px + env(safe-area-inset-top));
@@ -903,6 +909,8 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 }
 .claim-reward { position:absolute; top:calc(var(--claim-scene-height) + 4px); inset-inline:10px; width:max-content; max-width:calc(100% - 20px); margin:0 auto; padding:6px 12px; border-radius:22px; z-index:2; pointer-events:none; font-weight:800; background:#ffdc98; color:#70232c; box-shadow:0 6px 18px #08283188; font-variant-numeric:tabular-nums; }
 .claim-button { width:100%; min-height:44px; margin:3px 0 5px; padding:6px 12px; border-radius:10px; color:#711f29; background:#ffdc98; font-weight:800; }
+.reward-claim .claim-count { margin-top: 2px; color: #d5ece9; font-size: 12px; line-height: 1.4; }
+.claim-count strong { color: #ffdc98; font-variant-numeric: tabular-nums; }
 .claim-button:disabled { color:#c6e7e3; background:#123b43; opacity:1; }
 @keyframes member-claim-unseal { 28% { transform:translateY(-8px) rotate(-9deg); } 60% { transform:translateY(-10px) rotate(8deg) scale(1.12); } }
 @keyframes member-claim-reveal { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
