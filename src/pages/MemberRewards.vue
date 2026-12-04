@@ -46,6 +46,7 @@ const flyingReward = ref(null)
 const freeClaimDialog = ref(null)
 const dismissedFreeClaim = ref(null)
 const nextClaimButton = ref(null)
+const claimPictureButton = ref(null)
 const inviteCard = ref(null)
 const inviteButton = ref(null)
 const inviteDialog = ref(null)
@@ -324,7 +325,8 @@ function handleClaim() {
 async function openClaim(kind, fromOverlay = false) {
   if (working.value || !claimStack.value?.available) return
   if (!(kind === 'daily' ? claimStack.value.free : claimStack.value.invites)) return
-  const restoreFocus = kind === 'daily' && (fromOverlay || document.activeElement === nextClaimButton.value)
+  const claimTrigger = [nextClaimButton.value, claimPictureButton.value].includes(document.activeElement)
+  const restoreFocus = kind === 'daily' && (fromOverlay || claimTrigger)
   const { signal } = claimPlayback
   claimsRefresh?.abort()
   error.value = ''
@@ -603,12 +605,14 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
         </div>
         <section v-if="claimStack" class="reward-claim" :aria-label="t('待拆红包', 'Bônus para abrir')">
           <h3 ref="claimHeading" tabindex="-1">{{ t('待拆红包', 'Bônus para abrir') }}</h3>
-          <div class="reward-claim-scene" :data-phase="unsealing ? 'opening' : revealedReward !== null ? 'opened' : 'sealed'">
+          <button ref="claimPictureButton" class="reward-claim-scene" type="button" :disabled="working"
+                  :aria-label="t('拆开红包', 'Abrir bônus')" :aria-haspopup="!claimStack.available ? 'dialog' : undefined"
+                  :data-phase="unsealing ? 'opening' : revealedReward !== null ? 'opened' : 'sealed'" @click="handleClaim">
             <img v-if="claimStack.behind >= 3" :src="claimSealed" class="claim-behind far" alt="">
             <img v-if="claimStack.behind >= 2" :src="claimSealed" class="claim-behind right" alt="">
             <img v-if="claimStack.behind >= 1" :src="claimSealed" class="claim-behind left" alt="">
             <img :src="revealedReward !== null ? claimOpened : claimSealed" class="claim-front" alt="">
-          </div>
+          </button>
           <p v-if="revealedReward !== null" ref="flyingReward" class="claim-reward" role="status">+{{ money(revealedReward).replace(/\s+/g, '') }}</p>
           <p class="visually-hidden claim-count">{{ t('可拆次数', 'Aberturas disponíveis') }} <strong>{{ claimStack.available }}</strong></p>
           <button ref="nextClaimButton" type="button" class="claim-button" :disabled="working" @click="handleClaim">
@@ -639,18 +643,11 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
           <div class="reward-rule-copy" v-html="t(pageCopy.rules_html)"></div>
         </details>
       </section>
-      <template v-if="round">
-        <a v-if="round.latest_invite_reward_cents > 0 && lastInvitation === null" class="reward-credit surface" href="#/red-packets/invites"
-           @click.prevent="go(home + '/invites')">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.shop"/></svg>
-          <span>
-            <strong>{{ t('好友奖励已到账', 'Recompensa de convite creditada') }}</strong>
-            <small>{{ t('邀请明细') }}</small>
-          </span>
-          <strong>+{{ money(round.latest_invite_reward_cents) }}</strong>
-        </a>
-        <button v-else class="text-button reward-invite-records" type="button" @click="go(home + '/invites')">{{ t('邀请明细') }}</button>
-      </template>
+      <div v-if="round?.latest_invite_reward_cents > 0 && lastInvitation === null" class="reward-credit surface">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.shop"/></svg>
+        <span>{{ t('好友奖励已到账', 'Recompensa de convite creditada') }}</span>
+        <strong>+{{ money(round.latest_invite_reward_cents) }}</strong>
+      </div>
     </template>
 
     <section v-else-if="isPix" class="stack">
@@ -751,7 +748,8 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
   .reward-claim { --claim-scene-height: clamp(82px, 18vh, 105px); }
 }
 .reward-claim h3 { margin:0; font-size:16px; }
-.reward-claim-scene { position:relative; width:min(100%, 238px); height:var(--claim-scene-height); margin:4px auto 2px; }
+.reward-claim-scene { position:relative; display:block; width:min(100%, 238px); height:var(--claim-scene-height); margin:4px auto 2px; padding:0; border-radius:10px; }
+.reward-claim-scene:disabled { opacity:1; }
 .reward-claim-scene > img { position:absolute; width:min(118px, 52%); height:100%; inset:0 0 auto; margin-inline:auto; object-fit:contain; filter:drop-shadow(0 5px 7px #08232b9c); }
 .free-claim-dialog {
   position: fixed;

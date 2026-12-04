@@ -174,12 +174,10 @@
 .reward-share-actions button { min-height: 44px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 9px; color: #ffdf9d; font-weight: 750; }
 .reward-share-copy { background: var(--surface); }
 .reward-share-invite { background: linear-gradient(#835824, #56381a); }
-.reward-invite-records { min-height: 44px; justify-self: center; }
 .reward-credit svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .reward-credit { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; border-color: #63443d; background: #261d1e; }
 .reward-credit > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .reward-credit > strong, .reward-credit svg { color: #ffd296; }
-.reward-credit small { color: var(--muted); }
 .reward-rules { border-color: var(--line); }
 .reward-rules summary { min-height: 27px; color: var(--highlight); font-weight: 800; cursor: pointer; }
 .reward-rules p { color: var(--muted); font-size: 12px; line-height: 1.75; }

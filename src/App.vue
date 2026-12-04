@@ -127,6 +127,7 @@ const title = computed(() => t(authTitles[route.value.path] || pageTitle(viewRou
 const viewTitle = computed(() => t(pageTitle(viewRoute.value, viewConfiguration.value)))
 const navActive = computed(() => navbar[viewRoute.value.path])
 const recordsLinks = {
+  '/red-packets': ['/red-packets/invites', '邀请明细'],
   '/cash-wallet': ['/withdrawal-history', '提现记录'],
   '/cash-wallet/withdraw': ['/withdrawal-history', '提现记录'],
   '/cashback': ['/cashback/records', '返利记录'],
