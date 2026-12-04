@@ -2,7 +2,7 @@ import { inject, provide, ref } from 'vue'
 import { portuguese } from './portuguese.js'
 
 const languageKey = Symbol('language')
-const defaultLocale = ref('zh-CN')
+const defaultLocale = ref('pt-BR')
 
 function createLocale(locale) {
   const t = (message, translation) => locale.value === 'pt-BR'

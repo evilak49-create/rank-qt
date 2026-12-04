@@ -35,7 +35,7 @@ const sessionState = ref('loading')
 const sessionError = ref('')
 const authPhone = ref('')
 const accountNotice = ref('')
-const language = ref('zh-CN')
+const language = ref('pt-BR')
 const { t } = provideLocale(language)
 const { settings: pwaSettings, standalone, installPrompt } = usePwa()
 const pwaBannerDismissed = ref(false)
@@ -83,7 +83,7 @@ const pages = [
   [/^\/help\/\d+$/, '图文教程', ContentPages],
 ]
 try {
-  const preference = localStorage.getItem('cash-club-language')
+  const preference = localStorage.getItem('cash-club-language-preference')
   if (Object.hasOwn(homeCopy, preference)) language.value = preference
 } catch {}
 const installParams = new URLSearchParams(location.search)
@@ -210,7 +210,7 @@ watchNotice(accountNotice, '密码已更新', 'success')
 
 watch(language, locale => {
   document.documentElement.lang = locale
-  try { localStorage.setItem('cash-club-language', locale) } catch {}
+  try { localStorage.setItem('cash-club-language-preference', locale) } catch {}
 }, { immediate: true })
 
 watch([route, sessionState, member], () => {
