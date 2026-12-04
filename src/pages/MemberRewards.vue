@@ -117,6 +117,10 @@ const inviteLink = computed(() => {
     return ''
   }
 })
+const inviteMessage = computed(() => pageCopy.value?.invite_message?.trim()
+  || t('加入 QVIP，一起来拆现金红包！', 'Cadastre-se no QVIP e abra seu bônus em dinheiro!'))
+const inviteShareText = computed(() => [inviteMessage.value, inviteLink.value].join('\n').trim())
+
 const openKey = 'cash-club:red-packet-open:' + props.member?.id
 const attempts = new Map()
 
@@ -407,10 +411,10 @@ async function copyInvite(inDialog = false) {
   const feedback = inDialog ? inviteDialogStatus : info
   feedback.value = ''
   try {
-    await navigator.clipboard.writeText(inviteLink.value)
-    feedback.value = '邀请链接已复制。'
+    await navigator.clipboard.writeText(inviteShareText.value)
+    feedback.value = '邀请文案和链接已复制。'
   } catch {
-    feedback.value = '请选中并复制邀请链接。'
+    feedback.value = '请选中并复制分享内容。'
     revealInviteLink(inDialog)
   }
 }
@@ -418,7 +422,7 @@ async function copyInvite(inDialog = false) {
 async function shareInvite(inDialog = false) {
   if (!inviteLink.value) return
   if (navigator.share) {
-    try { await navigator.share({ title: t(pageCopy.value?.opening_title || '现金红包邀请'), url: inviteLink.value }); return }
+    try { await navigator.share({ title: t(pageCopy.value?.opening_title || '现金红包邀请'), text: inviteMessage.value, url: inviteLink.value }); return }
     catch (failure) { if (failure.name === 'AbortError') return }
   }
   revealInviteLink(inDialog)
@@ -556,8 +560,8 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
           {{ t('邀请好友', 'Convidar amigos') }}
         </button>
         <template v-if="inviteDialogLinkVisible">
-          <label class="field">{{ t('邀请链接') }}
-            <input ref="inviteDialogInput" :value="inviteLink" readonly @focus="$event.target.select()">
+          <label class="field">{{ t('分享内容', 'Conteúdo para compartilhar') }}
+            <textarea ref="inviteDialogInput" :value="inviteShareText" rows="3" readonly @focus="$event.target.select()"></textarea>
           </label>
           <button class="text-button reward-invite-copy" type="button" @click="copyInvite(true)">{{ t('复制链接') }}</button>
         </template>
@@ -631,8 +635,8 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
           <p v-if="claimStack" class="visually-hidden" role="status">
             {{ dailyClaimOpened && claimKind !== 'daily' ? t('今日免费红包已拆开', 'Bônus diário aberto') : '' }}
           </p>
-          <label v-if="linkVisible" class="field">{{ t('邀请链接') }}
-            <input ref="inviteInput" :value="inviteLink" readonly @focus="$event.target.select()">
+          <label v-if="linkVisible" class="field">{{ t('分享内容', 'Conteúdo para compartilhar') }}
+            <textarea ref="inviteInput" :value="inviteShareText" rows="3" readonly @focus="$event.target.select()"></textarea>
           </label>
         </section>
       </section>
@@ -748,7 +752,7 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
   .reward-claim { --claim-scene-height: clamp(82px, 18vh, 105px); }
 }
 .reward-claim h3 { margin:0; font-size:16px; }
-.reward-claim-scene { position:relative; display:block; width:min(100%, 238px); height:var(--claim-scene-height); margin:4px auto 2px; padding:0; border-radius:10px; }
+.reward-claim-scene { position:relative; display:block; width:min(100%, 238px); height:var(--claim-scene-height); margin:4px auto 10px; padding:0; border-radius:10px; }
 .reward-claim-scene:disabled { opacity:1; }
 .reward-claim-scene > img { position:absolute; width:min(118px, 52%); height:100%; inset:0 0 auto; margin-inline:auto; object-fit:contain; filter:drop-shadow(0 5px 7px #08232b9c); }
 .free-claim-dialog {
@@ -877,14 +881,6 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
   font-weight: 800;
   text-align: center;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .free-claim-action img { animation: free-claim-float 3.8s ease-in-out infinite; }
-  .free-claim-action:is(:hover, :active) img { animation-play-state: paused; }
-}
-@keyframes free-claim-float {
-  0%, 100% { transform: translateY(2px) rotate(-2deg); }
-  50% { transform: translateY(-10px) rotate(2deg); }
-}
 .claim-front { z-index:1; }
 .claim-behind.far { transform:translate(-43px,-9px) rotate(-22deg) scale(.90); }
 .claim-behind.left { transform:translate(-25px,-5px) rotate(-12deg) scale(.96); }
@@ -892,17 +888,18 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 .reward-claim-scene[data-phase='opening'] .claim-front { animation:member-claim-unseal .5s ease both; }
 .reward-claim-scene[data-phase='opened'] .claim-front { animation:member-claim-reveal .27s ease both; }
 @media (prefers-reduced-motion: no-preference) {
+  .free-claim-action img,
   .reward-claim-scene[data-phase='sealed'] .claim-front {
     transform-origin: 50% 75%;
-    animation: member-claim-sway 2.8s ease-in-out infinite;
+    animation: member-claim-sway 1.2s ease-in-out infinite;
   }
 }
 @keyframes member-claim-sway {
-  0%, 100% { transform: translate(0, 0) rotate(0); }
-  20% { transform: translate(-5px, -5px) rotate(-5deg); }
-  40% { transform: translate(5px, -10px) rotate(5deg); }
-  60% { transform: translate(-4px, -5px) rotate(-4deg); }
-  80% { transform: translate(3px, -3px) rotate(3deg); }
+  0%, 50%, 85%, 100% { transform: translate(0, 0) rotate(0); }
+  10%, 30% { transform: translate(-7px, 0px) rotate(-8deg); }
+  20%, 40% { transform: translate(7px, 0px) rotate(8deg); }
+  65% { transform: translate(0px, -16px) rotate(0); }
+  91% { transform: translate(0, -3px) rotate(0); }
 }
 .claim-reward { position:absolute; top:calc(var(--claim-scene-height) + 4px); inset-inline:10px; width:max-content; max-width:calc(100% - 20px); margin:0 auto; padding:6px 12px; border-radius:22px; z-index:2; pointer-events:none; font-weight:800; background:#ffdc98; color:#70232c; box-shadow:0 6px 18px #08283188; font-variant-numeric:tabular-nums; }
 .claim-button { width:100%; min-height:44px; margin:3px 0 5px; padding:6px 12px; border-radius:10px; color:#711f29; background:#ffdc98; font-weight:800; }

@@ -439,6 +439,8 @@ export const portuguese = {
   "邀请明细": "Histórico de convites",
   "邀请链接": "Link de convite",
   "邀请链接已复制。": "Link de convite copiado.",
+  "邀请文案和链接已复制。": "Mensagem e link de convite copiados.",
+  "请选中并复制分享内容。": "Selecione e copie o conteúdo para compartilhar.",
   "邀请链接提醒": "Aviso sobre o link de convite",
   "邮编（CEP）": "CEP",
   "部分凭证图片无法读取，请重新加载。": "Algumas imagens dos comprovantes não carregaram. Tente novamente.",
