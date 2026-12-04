@@ -588,16 +588,17 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
             <h2>{{ t(pageCopy?.balance_title || '累计红包') }}</h2>
             <strong ref="balanceAmount">{{ money(displayBalance) }}</strong>
           </div>
-          <div class="reward-target">
-            <h2 v-if="round.frozen_cents > 0 || round.remaining_cents <= 0">{{ t('提现进度') }}</h2>
-            <h2 v-else>{{ t('距离提现还差', 'Falta para sacar') }}</h2>
-            <strong v-if="round.frozen_cents > 0" class="reward-target-status">{{ t('提现处理中') }}</strong>
-            <strong v-else-if="round.remaining_cents > 0">{{ money(round.remaining_cents) }}</strong>
-            <strong v-else class="reward-target-status">{{ t('已达到提现目标') }}</strong>
-          </div>
-          <div class="reward-balance-progress">
-            <progress class="reward-progress" :value="displayProgress" :max="round.threshold_cents" :aria-label="t('提现进度')"></progress>
-            <small>{{ t('提现门槛', 'Meta de saque') }} {{ money(round.threshold_cents) }}</small>
+          <button class="primary reward-withdraw" type="button" :disabled="!ready || working" @click="go(withdraw)">
+            {{ t('提现') }}
+          </button>
+          <progress class="reward-progress" :value="displayProgress" :max="round.threshold_cents" :aria-label="t('提现进度')"></progress>
+          <div class="reward-balance-details">
+            <span v-if="round.frozen_cents > 0">{{ t('提现处理中') }}</span>
+            <span v-else-if="round.remaining_cents > 0">
+              {{ t('距离提现还差', 'Falta para sacar') }} <b>{{ money(round.remaining_cents) }}</b>
+            </span>
+            <span v-else>{{ t('已达到提现目标') }}</span>
+            <span>{{ t('提现门槛：', 'Meta de saque: ') }}{{ money(round.threshold_cents) }}</span>
           </div>
         </div>
         <section v-if="claimStack" class="reward-claim" :aria-label="t('待拆红包', 'Bônus para abrir')">
@@ -609,44 +610,36 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
             <img :src="revealedReward !== null ? claimOpened : claimSealed" class="claim-front" alt="">
           </div>
           <p v-if="revealedReward !== null" ref="flyingReward" class="claim-reward" role="status">+{{ money(revealedReward).replace(/\s+/g, '') }}</p>
-          <p class="claim-count">{{ t('可拆次数', 'Aberturas disponíveis') }} <strong>{{ claimStack.available }}</strong></p>
+          <p class="visually-hidden claim-count">{{ t('可拆次数', 'Aberturas disponíveis') }} <strong>{{ claimStack.available }}</strong></p>
           <button ref="nextClaimButton" type="button" class="claim-button" :disabled="working" @click="handleClaim">
             {{ claimKind ? (revealedReward !== null ? t('红包已拆开', 'Bônus aberto') : t('正在拆开…', 'Abrindo…'))
-              : !claimStack.available ? t('拆开红包', 'Abrir bônus')
-                : claimStack.kind === 'daily' ? t('拆免费红包', 'Abrir bônus diário') : t('拆邀请红包', 'Abrir bônus de convite') }}
+              : t('拆开红包', 'Abrir bônus') }}
           </button>
-          <p class="claim-state">
-            <span class="claim-free">{{ t('每日免费', 'Grátis por dia') }} <strong>{{ claimStack.free }}/1</strong></span>
-            <span class="claim-invite">{{ t('邀请待拆', 'Convites para abrir') }} <strong>{{ claimStack.invites }}</strong></span>
-          </p>
-          <p class="claim-state">{{ t('每天免费重置一次', 'A abertura grátis é renovada diariamente') }}</p>
         </section>
-        <div class="reward-panel">
-          <button v-if="ready" type="button" class="reward-cta" :disabled="working" @click="go(withdraw)">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.cashWallet"/></svg>
-            {{ t('申请提现') }}
-          </button>
-          <section ref="inviteCard" class="reward-invite" :aria-label="t('邀请奖励', 'Recompensa por convite')">
-            <p v-if="claimStack" class="reward-invite-status" role="status">
-              {{ dailyClaimOpened && claimKind !== 'daily' ? t('今日免费红包已拆开', 'Bônus diário aberto') : '' }}
-            </p>
-            <strong>{{ t('邀请好友，多拆红包', 'Convide amigos para abrir mais bônus') }}</strong>
-            <p>{{ inviteHint }}</p>
-            <button ref="inviteButton" type="button" class="reward-cta" :disabled="!inviteLink" @click="shareInvite()">
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M15 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m10-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm5 1v6m-3-3h6"/>
-              </svg>
+        <section ref="inviteCard" class="reward-share" :aria-label="t('邀请奖励', 'Recompensa por convite')">
+          <div class="reward-share-actions">
+            <button class="reward-share-copy" type="button" :disabled="!inviteLink" @click="copyInvite()">{{ t('复制链接') }}</button>
+            <button ref="inviteButton" class="reward-share-invite" type="button" :disabled="!inviteLink" @click="shareInvite()">
               {{ t(pageCopy?.invite_label || '邀请好友') }}
             </button>
-          </section>
-          <div class="reward-options">
-            <button :disabled="!inviteLink" @click="copyInvite()">{{ t('复制链接') }}</button>
-            <button @click="go(home + '/invites')">{{ t('邀请明细') }}</button>
           </div>
+          <p>{{ inviteHint }}</p>
+          <p v-if="claimStack" class="visually-hidden" role="status">
+            {{ dailyClaimOpened && claimKind !== 'daily' ? t('今日免费红包已拆开', 'Bônus diário aberto') : '' }}
+          </p>
           <label v-if="linkVisible" class="field">{{ t('邀请链接') }}
             <input ref="inviteInput" :value="inviteLink" readonly @focus="$event.target.select()">
           </label>
-        </div>
+        </section>
+      </section>
+
+      <section v-if="pageCopy?.rules_html" class="surface stack reward-rules">
+        <details :open="!round">
+          <summary>{{ t(pageCopy.rules_title) }}</summary>
+          <div class="reward-rule-copy" v-html="t(pageCopy.rules_html)"></div>
+        </details>
+      </section>
+      <template v-if="round">
         <a v-if="round.latest_invite_reward_cents > 0 && lastInvitation === null" class="reward-credit surface" href="#/red-packets/invites"
            @click.prevent="go(home + '/invites')">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons.shop"/></svg>
@@ -656,14 +649,8 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
           </span>
           <strong>+{{ money(round.latest_invite_reward_cents) }}</strong>
         </a>
-      </section>
-
-      <section v-if="pageCopy?.rules_html" class="surface stack reward-rules">
-        <details open>
-          <summary>{{ t(pageCopy.rules_title) }}</summary>
-          <div class="reward-rule-copy" v-html="t(pageCopy.rules_html)"></div>
-        </details>
-      </section>
+        <button v-else class="text-button reward-invite-records" type="button" @click="go(home + '/invites')">{{ t('邀请明细') }}</button>
+      </template>
     </template>
 
     <section v-else-if="isPix" class="stack">
@@ -833,8 +820,6 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
   text-align: center;
 }
 .reward-invite p { margin: 0; }
-.reward-invite .reward-invite-status { color: #f0cab7; font-weight: 650; }
-.reward-invite-status:empty { position: absolute; }
 .reward-invite .reward-cta { width: 100%; margin-top: 4px; }
 .reward-invite-dialog {
   width: min(360px, calc(100% - 32px));
@@ -908,8 +893,19 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
 .claim-behind.right { transform:translate(36px,-7px) rotate(17deg) scale(.96); }
 .reward-claim-scene[data-phase='opening'] .claim-front { animation:member-claim-unseal .5s ease both; }
 .reward-claim-scene[data-phase='opened'] .claim-front { animation:member-claim-reveal .27s ease both; }
-.claim-count { margin:0 0 2px; }
-.claim-state { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 12px; color:#c6e7e3; font-size:12px; margin:0 0 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .reward-claim-scene[data-phase='sealed'] .claim-front {
+    transform-origin: 50% 75%;
+    animation: member-claim-sway 2.8s ease-in-out infinite;
+  }
+}
+@keyframes member-claim-sway {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  20% { transform: translate(-5px, -5px) rotate(-5deg); }
+  40% { transform: translate(5px, -10px) rotate(5deg); }
+  60% { transform: translate(-4px, -5px) rotate(-4deg); }
+  80% { transform: translate(3px, -3px) rotate(3deg); }
+}
 .claim-reward { position:absolute; top:calc(var(--claim-scene-height) + 4px); inset-inline:10px; width:max-content; max-width:calc(100% - 20px); margin:0 auto; padding:6px 12px; border-radius:22px; z-index:2; pointer-events:none; font-weight:800; background:#ffdc98; color:#70232c; box-shadow:0 6px 18px #08283188; font-variant-numeric:tabular-nums; }
 .claim-button { width:100%; min-height:44px; margin:3px 0 5px; padding:6px 12px; border-radius:10px; color:#711f29; background:#ffdc98; font-weight:800; }
 .claim-button:disabled { color:#c6e7e3; background:#123b43; opacity:1; }
