@@ -642,7 +642,7 @@ watchNotice(info, text => text?.startsWith(t('已拆开红包，初始奖励 '))
       </section>
 
       <section v-if="pageCopy?.rules_html" class="surface stack reward-rules">
-        <details :open="!round">
+        <details open>
           <summary>{{ t(pageCopy.rules_title) }}</summary>
           <div class="reward-rule-copy" v-html="t(pageCopy.rules_html)"></div>
         </details>
