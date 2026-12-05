@@ -8,6 +8,9 @@
   padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
 }
 .home-gold .site-header { background: transparent; border: 0; }
+@supports (-webkit-touch-callout: none) {
+  .home-gold .site-header { background: var(--page-base); }
+}
 .home-gold .header-inner { min-height: 57px; }
 .home-gold .brand { color: #fff7ea; letter-spacing: .02em; }
 .home-gold .brand img {
