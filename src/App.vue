@@ -26,7 +26,7 @@ import ShopPages from './pages/ShopPages.vue'
 import MemberPages from './pages/MemberPages.vue'
 import PwaInstallBanner from './PwaInstallBanner.vue'
 import PwaOfflineNotice from './PwaOfflineNotice.vue'
-import { usePwa } from './pwa'
+import { showPwaWithdrawalNotice, usePwa } from './pwa'
 
 const route = currentRoute
 const member = ref(null)
@@ -43,6 +43,11 @@ const pwaReminderSeen = ref(false)
 let sessionVersion = 0
 const navbar = {
   '/': 'home', '/platforms': 'platforms', '/shop': 'shop', '/red-packets': 'redPackets', '/member': 'member',
+}
+const withdrawalReturnPaths = {
+  '/cash-wallet': '/member',
+  '/cash-wallet/withdraw': '/member',
+  '/red-packets/withdraw': '/red-packets',
 }
 const authTitles = { '/login': '会员登录', '/register': '注册账号', '/reset-password': '修改密码' }
 const pages = [
@@ -139,6 +144,7 @@ const dateFilterPaths = new Set(['/fund-records', '/withdrawal-history', '/cashb
 const dateFilterHeader = computed(() => viewReady.value && dateFilterPaths.has(viewRoute.value.path))
 const ready = computed(() => !requiresSession.value || (sessionState.value === 'ready' && Boolean(member.value)))
 const viewReady = computed(() => (auth.value || ready.value) &&
+  (standalone.value || !withdrawalReturnPaths[viewRoute.value.path]) &&
   (viewRoute.value.path !== '/support' || sessionState.value === 'ready'))
 const cachedView = computed(() => page.value === ContentPages && !viewRoute.value.params.id)
 function requiresMember(value) {
@@ -211,6 +217,13 @@ watchNotice(accountNotice, '密码已更新', 'success')
 watch(language, locale => {
   document.documentElement.lang = locale
   try { localStorage.setItem('cash-club-language-preference', locale) } catch {}
+}, { immediate: true })
+
+watch([route, standalone], ([current, inPwa]) => {
+  const fallback = withdrawalReturnPaths[current.path]
+  if (!fallback || inPwa) return
+  nextTick(showPwaWithdrawalNotice)
+  resume(fallback)
 }, { immediate: true })
 
 watch([route, sessionState, member], () => {

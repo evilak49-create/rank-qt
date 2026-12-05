@@ -1,9 +1,20 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
+import { showNotice } from './feedback.js'
+
 const base = '/api/v1/pwa'
+const standaloneQuery = '(display-mode: standalone)'
 
 export function isStandalone(displayMode, navigator) {
   return displayMode.matches || navigator.standalone === true
+}
+
+export function isRunningAsPwa() {
+  return isStandalone(window.matchMedia(standaloneQuery), navigator)
+}
+
+export function showPwaWithdrawalNotice() {
+  showNotice('请在 PWA 中提现', '请先安装 QVIP PWA，再从主屏幕打开 QVIP 后申请提现。')
 }
 
 export function installationUrl(host, currentHost, locale) {
@@ -20,7 +31,7 @@ export function installationUrl(host, currentHost, locale) {
 }
 
 export function usePwa() {
-  const displayMode = window.matchMedia('(display-mode: standalone)')
+  const displayMode = window.matchMedia(standaloneQuery)
   const standalone = ref(isStandalone(displayMode, navigator))
   const settings = shallowRef(null)
   const installPrompt = shallowRef(null)

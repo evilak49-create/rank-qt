@@ -3,6 +3,9 @@ import { computed, ref, watch } from 'vue'
 import { api } from './api'
 import { useLocale } from './locale'
 import { cancelled, paymentRequest } from './paymentPassword'
+import { isRunningAsPwa, showPwaWithdrawalNotice } from './pwa'
+
+const withdrawalEndpoints = new Set(['/cash-wallet/withdrawals', '/pix-withdrawals'])
 
 const props = defineProps({ scope: String })
 const { t } = useLocale()
@@ -91,6 +94,11 @@ async function submit() {
   }
   const pending = paymentRequest.value
   const verification = stage.value === 'verify'
+  if (verification && withdrawalEndpoints.has(pending.path) && !isRunningAsPwa()) {
+    close(true)
+    showPwaWithdrawalNotice()
+    return
+  }
   const changing = stage.value === 'change'
   const signal = controller.signal
   busy.value = true

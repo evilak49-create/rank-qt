@@ -228,6 +228,8 @@ export const portuguese = {
   "提交申诉": "Enviar solicitação",
   "提交评价": "Enviar avaliação",
   "提现": "Sacar",
+  "请在 PWA 中提现": "Abra o app para sacar",
+  "请先安装 QVIP PWA，再从主屏幕打开 QVIP 后申请提现。": "Instale o aplicativo QVIP (PWA) e abra-o pelo ícone da tela inicial para solicitar o saque.",
   "提现处理中": "Saque em processamento",
   "提现失败": "Falha no saque",
   "提现提醒": "Aviso sobre o saque",
