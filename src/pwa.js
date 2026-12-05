@@ -4,6 +4,8 @@ import { showNotice } from './feedback.js'
 
 const base = '/api/v1/pwa'
 const standaloneQuery = '(display-mode: standalone)'
+export const qvipInstallSite = 'https://qvip.com/'
+const otherAndroidBrowser = /; wv\)|SamsungBrowser\/|EdgA\/|OPR\/|Opera\/|Firefox\/|Vivaldi\/|UCBrowser\/|YaBrowser\/|HuaweiBrowser\/|MiuiBrowser\/|DuckDuckGo\/|VivoBrowser\/|HeyTapBrowser\/|Instagram|FBAN\/|FBAV\/|FB_IAB|MicroMessenger\/|GSA\/|TikTok|BytedanceWebview|Line\//i
 
 export function isStandalone(displayMode, navigator) {
   return displayMode.matches || navigator.standalone === true
@@ -13,8 +15,20 @@ export function isRunningAsPwa() {
   return isStandalone(window.matchMedia(standaloneQuery), navigator)
 }
 
-export function showPwaWithdrawalNotice() {
+export function showPwaWithdrawalNotice(browser = navigator) {
+  const { userAgent, userAgentData } = browser
+  const chrome = /\bChrome\//.test(userAgent) && !otherAndroidBrowser.test(userAgent)
+    && (!userAgentData?.brands?.length || userAgentData.brands.some(({ brand }) => brand === 'Google Chrome'))
+  if (/\bAndroid\b/.test(userAgent) && !chrome) {
+    showNotice('请在 PWA 中提现', '请使用谷歌浏览器打开本网站以获得完整功能。', 'info', { type: 'open-chrome' })
+    return
+  }
   showNotice('请在 PWA 中提现', '请先安装 QVIP PWA，再从主屏幕打开 QVIP 后申请提现。')
+}
+
+export function chromeInstallIntent(locale) {
+  const { href } = new URL(installationUrl('qvip.com', '', locale))
+  return href.replace('https://', 'intent://') + '#Intent;scheme=https;package=com.android.chrome;end'
 }
 
 export function installationUrl(host, currentHost, locale) {
