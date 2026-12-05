@@ -231,7 +231,7 @@ export const portuguese = {
   "请在 PWA 中提现": "Abra o app para sacar",
   "请先安装 QVIP PWA，再从主屏幕打开 QVIP 后申请提现。": "Instale o aplicativo QVIP (PWA) e abra-o pelo ícone da tela inicial para solicitar o saque.",
   "请使用谷歌浏览器打开本网站以获得完整功能。": "Abra este site no Google Chrome para usar todos os recursos.",
-  "在 Chrome 中打开": "Abrir no Chrome",
+  "打开": "Abrir",
   "如果 Chrome 未打开，请手动在 Chrome 中访问": "Se o Chrome não abrir, acesse manualmente pelo navegador",
   "复制网址": "Copiar endereço",
   "网址已复制": "Endereço copiado.",

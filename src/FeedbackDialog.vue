@@ -72,7 +72,7 @@ onUnmounted(() => document.removeEventListener('invalid', invalid, true))
                 <circle cx="12" cy="12" r="5.6" fill="#fff"/>
                 <circle cx="12" cy="12" r="4.7" fill="#4285F4"/>
               </svg>
-              {{ t('在 Chrome 中打开') }}
+              {{ t('打开') }}
             </a>
           </form>
           <p v-if="chromeFallback" class="feedback-chrome-fallback">
