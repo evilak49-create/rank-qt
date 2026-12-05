@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { installationUrl } from './pwa'
+import { installationUrl, showChromeInstallNoticeForAndroid } from './pwa'
 
 const props = defineProps({
   settings: Object, locale: String, prompt: Object, homeReady: Boolean, reminderSeen: Boolean,
@@ -29,6 +29,10 @@ const instructions = computed(() => {
 
 async function install() {
   emit('reminder-seen')
+  if (showChromeInstallNoticeForAndroid('安装 QVIP')) {
+    if (dialog.value?.open) dialog.value.close()
+    return
+  }
   if (reminder.value) dialog.value?.close()
   const target = installationUrl(props.settings.host, location.hostname, props.locale)
   if (target) {

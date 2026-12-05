@@ -15,15 +15,23 @@ export function isRunningAsPwa() {
   return isStandalone(window.matchMedia(standaloneQuery), navigator)
 }
 
-export function showPwaWithdrawalNotice(browser = navigator) {
+export function showChromeInstallNoticeForAndroid(title, browser = navigator) {
   const { userAgent, userAgentData } = browser
+  if (!/\bAndroid\b/.test(userAgent)) return false
+
   const chrome = /\bChrome\//.test(userAgent) && !otherAndroidBrowser.test(userAgent)
     && (!userAgentData?.brands?.length || userAgentData.brands.some(({ brand }) => brand === 'Google Chrome'))
-  if (/\bAndroid\b/.test(userAgent) && !chrome) {
-    showNotice('请在 PWA 中提现', '请使用谷歌浏览器打开本网站以获得完整功能。', 'info', { type: 'open-chrome' })
-    return
+  if (chrome) return false
+
+  showNotice(title, '请使用谷歌浏览器打开本网站以获得完整功能。', 'info', { type: 'open-chrome' })
+  return true
+}
+
+export function showPwaWithdrawalNotice(browser = navigator) {
+  const title = '请在 PWA 中提现'
+  if (!showChromeInstallNoticeForAndroid(title, browser)) {
+    showNotice(title, '请先安装 QVIP PWA，再从主屏幕打开 QVIP 后申请提现。')
   }
-  showNotice('请在 PWA 中提现', '请先安装 QVIP PWA，再从主屏幕打开 QVIP 后申请提现。')
 }
 
 export function chromeInstallIntent(locale) {
