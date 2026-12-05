@@ -103,10 +103,10 @@ onUnmounted(() => document.removeEventListener('invalid', invalid, true))
 .feedback-link { color: var(--highlight); text-decoration: underline; }
 .feedback-content form { width: 100%; margin-top: 3px; }
 .feedback-content button { width: 100%; }
-.feedback-chrome-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.feedback-chrome-actions .primary { gap: 6px; padding-inline: 10px; font-size: 13px; }
+.feedback-chrome-actions { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; }
+.feedback-chrome-actions .primary { gap: 6px; padding-inline: 7px; font-size: 13px; }
 .feedback-chrome-actions svg { flex: none; border-radius: 50%; background: white; }
-.feedback-cancel { min-height: 44px; border: 1px solid var(--line-strong); border-radius: 9px; color: var(--text); background: var(--surface); }
+.feedback-cancel { min-height: 44px; padding-inline: 7px; border: 1px solid var(--line-strong); border-radius: 9px; color: var(--text); background: var(--surface); font-size: 13px; }
 .feedback-chrome-fallback span { user-select: text; }
 .feedback-chrome-fallback button { width: auto; min-height: 44px; padding-inline: 6px; color: var(--highlight); text-decoration: underline; }
 </style>
