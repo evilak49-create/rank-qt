@@ -214,14 +214,8 @@ const loginPath = (next = route.value.fullPath) => '/login?' + new URLSearchPara
 watchNotice(sessionError, '账户状态提醒', 'error')
 watchNotice(accountNotice, '密码已更新', 'success')
 
-const siteDescription = document.querySelector('meta[name="description"][data-zh-cn]')
-const portugueseDescription = siteDescription?.content
-
 watch(language, locale => {
   document.documentElement.lang = locale
-  if (siteDescription) {
-    siteDescription.content = locale === 'zh-CN' ? siteDescription.dataset.zhCn : portugueseDescription
-  }
   try { localStorage.setItem('cash-club-language-preference', locale) } catch {}
 }, { immediate: true })
 
