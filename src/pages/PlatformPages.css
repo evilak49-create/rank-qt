@@ -75,7 +75,7 @@
 .platform-rebate-summary dt { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .platform-rebate-summary dd { margin: 3px 0 0; color: var(--highlight); font-size: 16px; line-height: 1.15; font-weight: 800; font-variant-numeric: tabular-nums; }
 .platform-rebate-summary .platform-rebate-rate dd { font-size: 19px; }
-.platform-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 5px; background: var(--surface); }
+.platform-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0 5px; background: var(--surface); }
 .binding-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .platform-tabs button {
   min-height: 48px;

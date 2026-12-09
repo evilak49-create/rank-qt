@@ -5,6 +5,7 @@ const directoryCache = new Map()
 <script setup>
 import { protectionStatusLabel } from '../protectionStatus.js'
 import EmptyState from '../EmptyState.vue'
+import CashbackPage from './CashbackPage.vue'
 import { createRequestId } from '../requestId.js'
 import { useLocale } from '../locale.js'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -36,6 +37,7 @@ const screen = computed(() => {
 })
 const protectedScreens = ['review', 'bindings', 'bindingDetail', 'bind']
 const platformPath = computed(() => '/platforms/' + props.route.params.id)
+const platformCashbackPath = computed(() => platformPath.value + '?tab=cashback')
 const target = computed(() => safePath(props.route.query.get('return'), ''))
 const directory = ref([])
 const selected = ref(null)
@@ -52,6 +54,7 @@ const favorite = ref(false)
 const favoriteLoading = ref(false)
 const tab = ref('reviews')
 const detailTabs = [
+  ['cashback', '现金返利', 'Cashback'],
   ['reviews', '网站评价', 'Avaliações do site'],
   ['information', '网站信息', 'Informações do site'],
   ['about', '关于网站', 'Sobre o site'],
@@ -460,7 +463,7 @@ async function initialize() {
   reviewListError.value = ''
   reviewPage.value = 1
   reviewLastPage.value = 1
-  tab.value = 'reviews'
+  tab.value = mode === 'detail' && props.route.query.get('tab') === 'cashback' ? 'cashback' : 'reviews'
   rating.value = defaultRating
   reviewBody.value = ''
   reviewIntent = null
@@ -779,6 +782,24 @@ watchNotice(status, text => text?.startsWith('验证码') ? '验证码已发送'
           type="button" role="tab" :aria-selected="tab === value" :aria-controls="'platform-panel-' + value"
           :tabindex="tab === value ? 0 : -1" @click="tab = value" @keydown="moveTab($event, index, detailTabs, 'platform-tab-', next => tab = next)">{{ t(label, translation) }}</button>
       </div>
+      <section v-show="tab === 'cashback'" id="platform-panel-cashback" class="stack" role="tabpanel"
+        aria-labelledby="platform-tab-cashback" tabindex="0">
+        <template v-if="tab === 'cashback'">
+          <EmptyState v-if="!member" compact
+            :message="t('登录后可查看该平台的现金返利。', 'Entre para consultar o cashback desta plataforma.')">
+            <button class="primary" type="button" @click="requireLogin(platformCashbackPath)">{{ t('登录', 'Entrar') }}</button>
+          </EmptyState>
+          <template v-else-if="detailBindingId != null">
+            <CashbackPage :key="detailBindingId" :route="route" :embedded-binding-id="detailBindingId" />
+            <button class="quiet" type="button" @click="go('/cashback/records')">{{ t('返利记录', 'Histórico de cashback') }}</button>
+          </template>
+          <EmptyState v-else-if="cardBindings" compact
+            :message="t('绑定该平台后可查看现金返利。', 'Vincule sua conta nesta plataforma para consultar o cashback.')">
+            <button class="primary" type="button" @click="go(bindPath(platform.id, platformCashbackPath))">{{ t('绑定平台', 'Vincular conta') }}</button>
+          </EmptyState>
+          <button v-else class="quiet" type="button" @click="go('/cashback')">{{ t('查看全部返利', 'Ver todo o cashback') }}</button>
+        </template>
+      </section>
       <section v-show="tab === 'reviews'" id="platform-panel-reviews" class="stack" role="tabpanel"
         aria-labelledby="platform-tab-reviews" tabindex="0" :aria-busy="reviewsLoading">
         <div class="surface review-summary">

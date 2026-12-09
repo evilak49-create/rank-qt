@@ -9,10 +9,13 @@ import { formatBrl } from '../money'
 import { go } from '../navigation'
 import MemberPagination from './MemberPagination.vue'
 
-const props = defineProps({ route: { type: Object, required: true } })
+const props = defineProps({
+  route: { type: Object, required: true },
+  embeddedBindingId: [String, Number],
+})
 const { locale, t } = useLocale()
 const isHistory = props.route.path === '/cashback/records'
-const bindingId = /^\/cashback\/(\d+)$/.exec(props.route.path)?.[1]
+const bindingId = props.embeddedBindingId ?? /^\/cashback\/(\d+)$/.exec(props.route.path)?.[1]
 const results = ref(null)
 const detail = ref(null)
 const previews = ref({})
