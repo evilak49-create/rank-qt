@@ -37,7 +37,6 @@ const screen = computed(() => {
 })
 const protectedScreens = ['review', 'bindings', 'bindingDetail', 'bind']
 const platformPath = computed(() => '/platforms/' + props.route.params.id)
-const platformCashbackPath = computed(() => platformPath.value + '?tab=cashback')
 const target = computed(() => safePath(props.route.query.get('return'), ''))
 const directory = ref([])
 const selected = ref(null)
@@ -52,7 +51,7 @@ const reviewPage = ref(1)
 const reviewLastPage = ref(1)
 const favorite = ref(false)
 const favoriteLoading = ref(false)
-const tab = ref('reviews')
+const tab = ref('cashback')
 const detailTabs = [
   ['cashback', '现金返利', 'Cashback'],
   ['reviews', '网站评价', 'Avaliações do site'],
@@ -463,7 +462,7 @@ async function initialize() {
   reviewListError.value = ''
   reviewPage.value = 1
   reviewLastPage.value = 1
-  tab.value = mode === 'detail' && props.route.query.get('tab') === 'cashback' ? 'cashback' : 'reviews'
+  tab.value = 'cashback'
   rating.value = defaultRating
   reviewBody.value = ''
   reviewIntent = null
@@ -785,17 +784,13 @@ watchNotice(status, text => text?.startsWith('验证码') ? '验证码已发送'
       <section v-show="tab === 'cashback'" id="platform-panel-cashback" class="stack" role="tabpanel"
         aria-labelledby="platform-tab-cashback" tabindex="0">
         <template v-if="tab === 'cashback'">
-          <EmptyState v-if="!member" compact
-            :message="t('登录后可查看该平台的现金返利。', 'Entre para consultar o cashback desta plataforma.')">
-            <button class="primary" type="button" @click="requireLogin(platformCashbackPath)">{{ t('登录', 'Entrar') }}</button>
-          </EmptyState>
-          <template v-else-if="detailBindingId != null">
+          <template v-if="member && detailBindingId != null">
             <CashbackPage :key="detailBindingId" :route="route" :embedded-binding-id="detailBindingId" />
             <button class="quiet" type="button" @click="go('/cashback/records')">{{ t('返利记录', 'Histórico de cashback') }}</button>
           </template>
-          <EmptyState v-else-if="cardBindings" compact
+          <EmptyState v-else-if="!member || cardBindings" class="surface"
             :message="t('绑定该平台后可查看现金返利。', 'Vincule sua conta nesta plataforma para consultar o cashback.')">
-            <button class="primary" type="button" @click="go(bindPath(platform.id, platformCashbackPath))">{{ t('绑定平台', 'Vincular conta') }}</button>
+            <button class="primary" type="button" @click="go(bindPath(platform.id, platformPath))">{{ t('绑定平台', 'Vincular conta') }}</button>
           </EmptyState>
           <button v-else class="quiet" type="button" @click="go('/cashback')">{{ t('查看全部返利', 'Ver todo o cashback') }}</button>
         </template>
